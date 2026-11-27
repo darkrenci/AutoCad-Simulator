@@ -1,0 +1,655 @@
+import React, { useState, useRef } from 'react';
+import { AutoCADTool, AutoCADVariation, LayerItem } from '../../types/cad';
+import { TutorialPlayer } from './TutorialPlayer';
+import { ARCHITECTURAL_FLOOR_PLAN_ELEMENTS, DEFAULT_CAD_LAYERS } from '../../data/sampleDrawing';
+import {
+  Maximize,
+  Compass,
+  Layers,
+  ZoomIn,
+  Hand,
+  Rotate3d,
+  Grid,
+  Sparkles,
+  Play,
+  RotateCcw,
+  CheckCircle2,
+  FileText,
+  X,
+  Plus,
+} from 'lucide-react';
+
+interface CADCanvasProps {
+  currentTool: AutoCADTool;
+  currentVariation: AutoCADVariation;
+  onNextVariation?: () => void;
+  onPrevVariation?: () => void;
+  hasNext?: boolean;
+  hasPrev?: boolean;
+  onSelectRelatedTool?: (toolId: string) => void;
+  onCoordinateHover?: (x: number, y: number) => void;
+}
+
+export const CADCanvas: React.FC<CADCanvasProps> = ({
+  currentTool,
+  currentVariation,
+  onNextVariation,
+  onPrevVariation,
+  hasNext,
+  hasPrev,
+  onSelectRelatedTool,
+  onCoordinateHover,
+}) => {
+  const [activeTab, setActiveTab] = useState<'tutorial' | 'interactive' | 'blueprint'>('tutorial');
+  const [layers, setLayers] = useState<LayerItem[]>(DEFAULT_CAD_LAYERS);
+  const [showLayerManager, setShowLayerManager] = useState(false);
+
+  // Practice Simulator states
+  const [practiceStep, setPracticeStep] = useState(0);
+  const [practiceCenter, setPracticeCenter] = useState<{ x: number; y: number } | null>(null);
+  const [practiceCurrentPos, setPracticeCurrentPos] = useState<{ x: number; y: number }>({ x: 250, y: 150 });
+  const [practiceSuccess, setPracticeSuccess] = useState(false);
+  const [radiusInput, setRadiusInput] = useState('50');
+
+  const canvasRef = useRef<HTMLDivElement>(null);
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!canvasRef.current) return;
+    const rect = canvasRef.current.getBoundingClientRect();
+    const rawX = e.clientX - rect.left;
+    const rawY = e.clientY - rect.top;
+
+    // Convert to architectural CAD coordinate space (e.g. 0-800 X, 0-600 Y)
+    const cadX = Math.round((rawX / rect.width) * 800 * 100) / 100;
+    const cadY = Math.round(((rect.height - rawY) / rect.height) * 600 * 100) / 100;
+
+    onCoordinateHover?.(cadX, cadY);
+    setPracticeCurrentPos({ x: rawX, y: rawY });
+  };
+
+  const handlePracticeClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (activeTab !== 'interactive') return;
+    if (!canvasRef.current) return;
+    const rect = canvasRef.current.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const clickY = e.clientY - rect.top;
+
+    if (practiceStep === 0) {
+      setPracticeCenter({ x: clickX, y: clickY });
+      setPracticeStep(1);
+    } else if (practiceStep === 1) {
+      setPracticeStep(2);
+      setPracticeSuccess(true);
+    }
+  };
+
+  const resetPractice = () => {
+    setPracticeStep(0);
+    setPracticeCenter(null);
+    setPracticeSuccess(false);
+  };
+
+  const toggleLayerVisibility = (layerId: string) => {
+    setLayers(
+      layers.map((l) => (l.id === layerId ? { ...l, on: !l.on } : l))
+    );
+  };
+
+  return (
+    <div
+      ref={canvasRef}
+      onMouseMove={handleMouseMove}
+      className="flex-1 flex flex-col bg-[#212226] text-[#e1e3e8] relative overflow-hidden select-none"
+    >
+      {/* AutoCAD Workspace Viewport Controls Header */}
+      <div className="bg-[#1c1d22] border-b border-[#2b2e37] flex items-center justify-between px-3 py-1 text-xs">
+        <div className="flex items-center space-x-2 text-[11px] font-mono text-[#8c92a2]">
+          <span className="w-2 h-2 rounded-full bg-[#00ffff] animate-pulse" />
+          <span className="text-[#d8dce6] font-medium">AutoCAD Model Space Viewport</span>
+          <span className="text-[#5b6170]">•</span>
+          <span>[2D Wireframe]</span>
+        </div>
+
+        {/* Mode Switcher inside Workspace */}
+        <div className="flex items-center space-x-1">
+          <div className="bg-[#141518] p-0.5 rounded-lg border border-[#2e313b] flex text-[11px]">
+            <button
+              onClick={() => setActiveTab('tutorial')}
+              className={`px-3 py-1 rounded-md transition flex items-center space-x-1.5 ${
+                activeTab === 'tutorial'
+                  ? 'bg-[#007acc] text-white font-medium shadow-xs'
+                  : 'text-[#8c92a2] hover:text-white'
+              }`}
+            >
+              <Play className="w-3 h-3 fill-current" />
+              <span>Tutorial & Video</span>
+            </button>
+
+            <button
+              onClick={() => {
+                setActiveTab('interactive');
+                resetPractice();
+              }}
+              className={`px-3 py-1 rounded-md transition flex items-center space-x-1.5 ${
+                activeTab === 'interactive'
+                  ? 'bg-[#007acc] text-white font-medium shadow-xs'
+                  : 'text-[#8c92a2] hover:text-white'
+              }`}
+            >
+              <Sparkles className="w-3 h-3 text-[#38bdf8]" />
+              <span>Try CAD Simulator</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('blueprint')}
+              className={`px-3 py-1 rounded-md transition flex items-center space-x-1.5 ${
+                activeTab === 'blueprint'
+                  ? 'bg-[#007acc] text-white font-medium shadow-xs'
+                  : 'text-[#8c92a2] hover:text-white'
+              }`}
+            >
+              <Layers className="w-3 h-3 text-emerald-400" />
+              <span>Architectural Plan</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Workspace Body */}
+      <div className="flex-1 relative overflow-hidden">
+        {/* MODE 1: Tutorial Video & Step-by-Step Instructions */}
+        {activeTab === 'tutorial' && (
+          <TutorialPlayer
+            tool={currentTool}
+            variation={currentVariation}
+            onNext={onNextVariation}
+            onPrev={onPrevVariation}
+            hasNext={hasNext}
+            hasPrev={hasPrev}
+            onSelectRelatedTool={onSelectRelatedTool}
+            onLaunchPractice={() => {
+              setActiveTab('interactive');
+              resetPractice();
+            }}
+          />
+        )}
+
+        {/* MODE 2: Interactive CAD Practice Simulator */}
+        {activeTab === 'interactive' && (
+          <div
+            onClick={handlePracticeClick}
+            className="w-full h-full bg-cad-grid relative cursor-cad-crosshair p-6 flex flex-col justify-between"
+          >
+            {/* Guidance HUD Banner at top */}
+            <div className="bg-[#1a1b20]/95 border border-[#353945] rounded-xl p-4 max-w-xl mx-auto shadow-2xl backdrop-blur-xs space-y-2 select-none z-20">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-xs font-bold text-[#38bdf8] uppercase">
+                  SIMULATOR: {currentTool.name.toUpperCase()} – {currentVariation.name.toUpperCase()}
+                </span>
+                <button
+                  onClick={resetPractice}
+                  className="text-xs text-[#8c92a2] hover:text-white flex items-center space-x-1"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset</span>
+                </button>
+              </div>
+
+              {/* Dynamic Step Guidance based on Active Tool */}
+              {practiceStep === 0 && (
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-white">
+                    {currentTool.id === 'circle'
+                      ? 'Step 1: Click anywhere on the drawing grid to specify center point.'
+                      : currentTool.id === 'line' || currentTool.id === 'pline'
+                      ? 'Step 1: Click anywhere on the drawing grid to specify start point.'
+                      : currentTool.id === 'rectangle'
+                      ? 'Step 1: Click on the grid to specify the first corner.'
+                      : currentTool.id === 'arc'
+                      ? 'Step 1: Click first point of the arc.'
+                      : currentTool.id === 'dimension' || currentTool.id === 'dimlinear'
+                      ? 'Step 1: Snap to first extension line origin.'
+                      : currentTool.category === 'Modify'
+                      ? 'Step 1: Click object to select for modification.'
+                      : `Step 1: Click in workspace to activate ${currentTool.name}.`}
+                  </p>
+                  <p className="text-xs text-[#9aa0ae]">
+                    Notice the AutoCAD crosshair tracking your cursor with live WCS coordinate readouts.
+                  </p>
+                </div>
+              )}
+
+              {practiceStep === 1 && (
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-[#38bdf8]">
+                    {currentTool.id === 'circle'
+                      ? 'Step 2: Move cursor or enter a radius value, then click to finish.'
+                      : currentTool.id === 'line' || currentTool.id === 'pline'
+                      ? 'Step 2: Move cursor and click to specify endpoint.'
+                      : currentTool.id === 'rectangle'
+                      ? 'Step 2: Drag and click to specify opposite corner.'
+                      : currentTool.id === 'arc'
+                      ? 'Step 2: Move cursor and click to define arc curvature.'
+                      : currentTool.id === 'dimension' || currentTool.id === 'dimlinear'
+                      ? 'Step 2: Click second origin to pull dimension string.'
+                      : 'Step 2: Specify destination displacement point.'}
+                  </p>
+                  <div className="flex items-center space-x-3 pt-1">
+                    <span className="text-xs text-white">
+                      {currentTool.id === 'circle' ? 'Radius:' : 'Dimension / Length:'}
+                    </span>
+                    <input
+                      type="number"
+                      value={radiusInput}
+                      onChange={(e) => setRadiusInput(e.target.value)}
+                      onClick={(e) => e.stopPropagation()}
+                      className="w-20 bg-[#121316] border border-[#3b4050] rounded px-2 py-1 text-xs font-mono text-white"
+                    />
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPracticeStep(2);
+                        setPracticeSuccess(true);
+                      }}
+                      className="px-3 py-1 bg-[#007acc] hover:bg-[#0062a3] text-white text-xs font-medium rounded"
+                    >
+                      Enter
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {practiceStep === 2 && (
+                <div className="p-3 bg-emerald-950/60 border border-emerald-700/60 rounded-lg flex items-center justify-between">
+                  <div className="flex items-center space-x-2 text-xs text-emerald-200">
+                    <CheckCircle2 className="w-4 h-4 text-[#52c41a]" />
+                    <span className="font-semibold">
+                      Excellent! {currentTool.name} completed successfully at ({Math.round(practiceCenter?.x || 0)}, {Math.round(practiceCenter?.y || 0)}).
+                    </span>
+                  </div>
+                  <button
+                    onClick={resetPractice}
+                    className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs rounded font-medium"
+                  >
+                    Draw Another
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Interactive SVG Geometry Drawing Surface */}
+            <svg className="absolute inset-0 w-full h-full pointer-events-none">
+              {/* Practice Anchor / Center Point */}
+              {practiceCenter && (
+                <g>
+                  {/* Yellow Center / Endpoint Osnap Marker */}
+                  <circle cx={practiceCenter.x} cy={practiceCenter.y} r="5" fill="none" stroke="#ffff00" strokeWidth="2" />
+                  <line x1={practiceCenter.x - 12} y1={practiceCenter.y} x2={practiceCenter.x + 12} y2={practiceCenter.y} stroke="#ffff00" strokeWidth="1.5" />
+                  <line x1={practiceCenter.x} y1={practiceCenter.y - 12} x2={practiceCenter.x} y2={practiceCenter.y + 12} stroke="#ffff00" strokeWidth="1.5" />
+                  <text x={practiceCenter.x + 14} y={practiceCenter.y - 8} fill="#ffff00" fontSize="11" fontFamily="JetBrains Mono">
+                    Pt 1 ({Math.round(practiceCenter.x)}, {Math.round(practiceCenter.y)})
+                  </text>
+                </g>
+              )}
+
+              {/* Rubberband during cursor movement (Step 1) */}
+              {practiceStep === 1 && practiceCenter && (
+                <g>
+                  {/* Circle Mode */}
+                  {currentTool.id === 'circle' && (
+                    <>
+                      <line
+                        x1={practiceCenter.x}
+                        y1={practiceCenter.y}
+                        x2={practiceCurrentPos.x}
+                        y2={practiceCurrentPos.y}
+                        stroke="#38bdf8"
+                        strokeWidth="1.5"
+                        strokeDasharray="4,4"
+                      />
+                      <circle
+                        cx={practiceCenter.x}
+                        cy={practiceCenter.y}
+                        r={Math.hypot(practiceCurrentPos.x - practiceCenter.x, practiceCurrentPos.y - practiceCenter.y)}
+                        fill="none"
+                        stroke="#00ffff"
+                        strokeWidth="2"
+                      />
+                    </>
+                  )}
+
+                  {/* Line / Polyline Mode */}
+                  {(currentTool.id === 'line' || currentTool.id === 'pline' || currentTool.category === 'Modify') && (
+                    <line
+                      x1={practiceCenter.x}
+                      y1={practiceCenter.y}
+                      x2={practiceCurrentPos.x}
+                      y2={practiceCurrentPos.y}
+                      stroke="#00ffff"
+                      strokeWidth="2.5"
+                    />
+                  )}
+
+                  {/* Rectangle Mode */}
+                  {currentTool.id === 'rectangle' && (
+                    <rect
+                      x={Math.min(practiceCenter.x, practiceCurrentPos.x)}
+                      y={Math.min(practiceCenter.y, practiceCurrentPos.y)}
+                      width={Math.abs(practiceCurrentPos.x - practiceCenter.x)}
+                      height={Math.abs(practiceCurrentPos.y - practiceCenter.y)}
+                      fill="none"
+                      stroke="#00ffff"
+                      strokeWidth="2"
+                    />
+                  )}
+
+                  {/* Dimension Mode */}
+                  {(currentTool.id === 'dimension' || currentTool.id === 'dimlinear' || currentTool.id === 'dim-aligned') && (
+                    <>
+                      <line
+                        x1={practiceCenter.x}
+                        y1={practiceCenter.y}
+                        x2={practiceCurrentPos.x}
+                        y2={practiceCenter.y}
+                        stroke="#38bdf8"
+                        strokeWidth="1.5"
+                      />
+                      <line
+                        x1={practiceCenter.x}
+                        y1={practiceCenter.y - 15}
+                        x2={practiceCenter.x}
+                        y2={practiceCenter.y + 15}
+                        stroke="#38bdf8"
+                        strokeWidth="1.5"
+                      />
+                      <line
+                        x1={practiceCurrentPos.x}
+                        y1={practiceCenter.y - 15}
+                        x2={practiceCurrentPos.x}
+                        y2={practiceCenter.y + 15}
+                        stroke="#38bdf8"
+                        strokeWidth="1.5"
+                      />
+                    </>
+                  )}
+
+                  {/* Dynamic Input Tag */}
+                  <rect
+                    x={practiceCurrentPos.x + 15}
+                    y={practiceCurrentPos.y - 12}
+                    width="120"
+                    height="24"
+                    rx="4"
+                    fill="#15171d"
+                    stroke="#38bdf8"
+                    strokeWidth="1"
+                  />
+                  <text
+                    x={practiceCurrentPos.x + 22}
+                    y={practiceCurrentPos.y + 4}
+                    fill="#ffffff"
+                    fontSize="11"
+                    fontFamily="JetBrains Mono"
+                  >
+                    Dist: {Math.round(Math.hypot(practiceCurrentPos.x - practiceCenter.x, practiceCurrentPos.y - practiceCenter.y))}
+                  </text>
+                </g>
+              )}
+
+              {/* Final Finished Geometry (Step 2) */}
+              {practiceStep === 2 && practiceCenter && (
+                <g>
+                  {currentTool.id === 'circle' ? (
+                    <>
+                      <circle
+                        cx={practiceCenter.x}
+                        cy={practiceCenter.y}
+                        r={parseFloat(radiusInput) || 60}
+                        fill="none"
+                        stroke="#00ffff"
+                        strokeWidth="2.5"
+                      />
+                      <line
+                        x1={practiceCenter.x}
+                        y1={practiceCenter.y}
+                        x2={practiceCenter.x + (parseFloat(radiusInput) || 60)}
+                        y2={practiceCenter.y}
+                        stroke="#ff3b30"
+                        strokeWidth="1.5"
+                      />
+                      <text
+                        x={practiceCenter.x + (parseFloat(radiusInput) || 60) / 2}
+                        y={practiceCenter.y - 6}
+                        fill="#ff3b30"
+                        fontSize="11"
+                        fontFamily="JetBrains Mono"
+                        fontWeight="bold"
+                      >
+                        R {radiusInput}
+                      </text>
+                    </>
+                  ) : currentTool.id === 'rectangle' ? (
+                    <rect
+                      x={practiceCenter.x}
+                      y={practiceCenter.y}
+                      width={parseFloat(radiusInput) * 2 || 140}
+                      height={parseFloat(radiusInput) || 80}
+                      fill="none"
+                      stroke="#00ffff"
+                      strokeWidth="2.5"
+                    />
+                  ) : (
+                    <>
+                      <line
+                        x1={practiceCenter.x}
+                        y1={practiceCenter.y}
+                        x2={practiceCenter.x + (parseFloat(radiusInput) * 2 || 160)}
+                        y2={practiceCenter.y}
+                        stroke="#00ffff"
+                        strokeWidth="2.5"
+                      />
+                      <circle cx={practiceCenter.x + (parseFloat(radiusInput) * 2 || 160)} cy={practiceCenter.y} r="4" fill="#00ffff" />
+                    </>
+                  )}
+                </g>
+              )}
+            </svg>
+          </div>
+        )}
+
+        {/* MODE 3: Sample Architectural Floor Plan View */}
+        {activeTab === 'blueprint' && (
+          <div className="w-full h-full bg-cad-grid relative p-4 flex flex-col justify-between">
+            {/* Layer Control Bar */}
+            <div className="absolute top-4 left-4 z-20 bg-[#1a1b20]/95 border border-[#343845] rounded-lg p-2.5 shadow-xl text-xs space-y-2 backdrop-blur-xs">
+              <div className="flex items-center justify-between space-x-4">
+                <span className="font-semibold text-white flex items-center space-x-1.5">
+                  <Layers className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Architectural CAD Layers</span>
+                </span>
+                <span className="text-[10px] text-[#868d9e]">Click color to toggle</span>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5 max-w-md">
+                {layers.map((l) => (
+                  <button
+                    key={l.id}
+                    onClick={() => toggleLayerVisibility(l.id)}
+                    className={`px-2 py-1 rounded text-[11px] font-mono flex items-center space-x-1.5 border transition ${
+                      l.on
+                        ? 'bg-[#252831] border-[#3e4453] text-white'
+                        : 'bg-[#151619] border-[#22242a] text-[#555964] line-through'
+                    }`}
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-full"
+                      style={{ backgroundColor: l.on ? l.color : '#444' }}
+                    />
+                    <span>{l.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Architectural Drawing SVG Canvas */}
+            <div className="w-full h-full flex items-center justify-center">
+              <svg className="w-full h-full max-w-4xl max-h-[520px]" viewBox="0 0 600 480">
+                {ARCHITECTURAL_FLOOR_PLAN_ELEMENTS.map((elem) => {
+                  const layerConfig = layers.find((l) => l.id === elem.layer);
+                  if (layerConfig && !layerConfig.on) return null;
+                  const strokeColor = layerConfig?.color || '#ffffff';
+
+                  if (elem.type === 'line') {
+                    return (
+                      <line
+                        key={elem.id}
+                        x1={elem.x1}
+                        y1={elem.y1}
+                        x2={elem.x2}
+                        y2={elem.y2}
+                        stroke={strokeColor}
+                        strokeWidth={elem.layer === 'a-wall' ? 2 : 1}
+                        strokeDasharray={elem.dash}
+                      />
+                    );
+                  }
+
+                  if (elem.type === 'rect') {
+                    return (
+                      <rect
+                        key={elem.id}
+                        x={elem.x1}
+                        y={elem.y1}
+                        width={elem.width}
+                        height={elem.height}
+                        fill={elem.layer === 'a-wall' ? strokeColor : 'none'}
+                        stroke={strokeColor}
+                        strokeWidth="1.5"
+                      />
+                    );
+                  }
+
+                  if (elem.type === 'circle') {
+                    return (
+                      <circle
+                        key={elem.id}
+                        cx={elem.cx}
+                        cy={elem.cy}
+                        r={elem.r}
+                        fill="none"
+                        stroke={strokeColor}
+                        strokeWidth="1.5"
+                      />
+                    );
+                  }
+
+                  if (elem.type === 'arc') {
+                    // Draw door swing arc
+                    return (
+                      <path
+                        key={elem.id}
+                        d={`M ${elem.cx} ${elem.cy} A ${elem.r} ${elem.r} 0 0 1 ${elem.cx! - elem.r!} ${elem.cy}`}
+                        fill="none"
+                        stroke={strokeColor}
+                        strokeWidth="1.2"
+                        strokeDasharray="2,2"
+                      />
+                    );
+                  }
+
+                  if (elem.type === 'text') {
+                    return (
+                      <text
+                        key={elem.id}
+                        x={elem.x1}
+                        y={elem.y1}
+                        fill={strokeColor}
+                        fontSize="9"
+                        fontFamily="JetBrains Mono"
+                        fontWeight="600"
+                      >
+                        {elem.text}
+                      </text>
+                    );
+                  }
+
+                  return null;
+                })}
+              </svg>
+            </div>
+          </div>
+        )}
+
+        {/* ================= HUD CONTROLS ================= */}
+
+        {/* 1. Autodesk ViewCube in Top-Right */}
+        <div className="absolute top-4 right-4 z-20 flex flex-col items-center select-none pointer-events-auto">
+          <div className="w-20 h-20 bg-[#292c35]/90 border border-[#414757] rounded-lg shadow-2xl relative flex items-center justify-center p-1 backdrop-blur-xs hover:border-[#007acc] transition group">
+            {/* Compass labels around ViewCube */}
+            <span className="absolute top-0.5 text-[9px] font-bold text-[#868d9e]">N</span>
+            <span className="absolute bottom-0.5 text-[9px] font-bold text-[#868d9e]">S</span>
+            <span className="absolute left-1 text-[9px] font-bold text-[#868d9e]">W</span>
+            <span className="absolute right-1 text-[9px] font-bold text-[#868d9e]">E</span>
+
+            {/* Central 3D Cube face */}
+            <div className="w-12 h-12 bg-[#363a46] group-hover:bg-[#007acc]/40 border border-[#52596d] rounded flex flex-col items-center justify-center shadow-inner cursor-pointer">
+              <span className="text-[10px] font-bold text-white tracking-wider font-mono">
+                TOP
+              </span>
+              <span className="text-[8px] text-[#9aa0ae] font-mono">WCS</span>
+            </div>
+          </div>
+        </div>
+
+        {/* 2. Navigation Bar (Right vertical bar: Pan, Zoom, Orbit) */}
+        <div className="absolute top-28 right-4 z-20 bg-[#1e2025]/90 border border-[#3b4050] rounded-md p-1 flex flex-col space-y-1 shadow-lg text-[#8c92a2]">
+          <button
+            onClick={() => alert('Pan Realtime: Click and drag to pan.')}
+            className="p-1.5 hover:bg-[#2d313c] hover:text-white rounded"
+            title="Pan (P)"
+          >
+            <Hand className="w-4 h-4" />
+          </button>
+          <button
+            onClick={() => alert('Zoom Extents: Fit all objects into viewport.')}
+            className="p-1.5 hover:bg-[#2d313c] hover:text-white rounded"
+            title="Zoom Extents (Z, E)"
+          >
+            <ZoomIn className="w-4 h-4" />
+          </button>
+          <button
+            onClick={() => alert('3D Orbit: Free orbit around model.')}
+            className="p-1.5 hover:bg-[#2d313c] hover:text-white rounded"
+            title="3D Orbit"
+          >
+            <Rotate3d className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* 3. UCS Coordinate Icon in Bottom-Left Corner */}
+        <div className="absolute bottom-4 left-4 z-20 pointer-events-none select-none">
+          <svg className="w-16 h-16" viewBox="0 0 60 60">
+            {/* Origin Box */}
+            <rect x="10" y="42" width="6" height="6" fill="none" stroke="#ffffff" strokeWidth="1.2" />
+            {/* X-axis (Red Arrow) */}
+            <line x1="16" y1="45" x2="48" y2="45" stroke="#ef4444" strokeWidth="2" />
+            <polygon points="48,42 54,45 48,48" fill="#ef4444" />
+            <text x="50" y="55" fill="#ef4444" fontSize="10" fontFamily="JetBrains Mono" fontWeight="bold">
+              X
+            </text>
+            {/* Y-axis (Green Arrow) */}
+            <line x1="13" y1="42" x2="13" y2="10" stroke="#22c55e" strokeWidth="2" />
+            <polygon points="10,10 13,4 16,10" fill="#22c55e" />
+            <text x="18" y="14" fill="#22c55e" fontSize="10" fontFamily="JetBrains Mono" fontWeight="bold">
+              Y
+            </text>
+            {/* WCS Label */}
+            <text x="24" y="36" fill="#8c92a2" fontSize="9" fontFamily="JetBrains Mono">
+              WCS
+            </text>
+          </svg>
+        </div>
+      </div>
+    </div>
+  );
+};

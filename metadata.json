@@ -1,0 +1,6 @@
+{
+  "name": "AutoCAD Interactive Learning Platform",
+  "description": "An interactive AutoCAD educational simulator and video tutorial platform where students learn CAD tools, command aliases, and techniques in a simulated Autodesk desktop environment.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
