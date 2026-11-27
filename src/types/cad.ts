@@ -22,6 +22,9 @@ export interface AutoCADVariation {
   commandSyntax: string;
   commandAlias: string;
   videoUrl?: string;
+  /** Browser IndexedDB key used for a locally uploaded tutorial video. */
+  videoStorageKey?: string;
+  videoFileName?: string;
   videoDuration?: string;
   /** A screenshot, diagram, or annotated image that supports the written steps. */
   instructionImageUrl?: string;

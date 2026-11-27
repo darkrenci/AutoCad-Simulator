@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AutoCADTool, AutoCADVariation, ToolCategory } from '../../types/cad';
+import { deleteTutorialVideo, saveTutorialVideo } from '../../utils/mediaStorage';
 import {
   Database,
   Plus,
@@ -71,7 +72,22 @@ export const AdminToolManager: React.FC<AdminToolManagerProps> = ({
     handleUpdateVariation('steps', stepsArray);
   };
 
-  const handleMediaUpload = (
+  const handleSetVideoUrl = (videoUrl: string) => {
+    if (!currentTool) return;
+    const previousStorageKey = currentTool.variations[selectedVariationIndex]?.videoStorageKey;
+    if (previousStorageKey) void deleteTutorialVideo(previousStorageKey);
+
+    const updatedVariations = [...currentTool.variations];
+    updatedVariations[selectedVariationIndex] = {
+      ...updatedVariations[selectedVariationIndex],
+      videoUrl,
+      videoStorageKey: undefined,
+      videoFileName: undefined,
+    };
+    onSaveTools(tools.map((tool) => tool.id === currentTool.id ? { ...currentTool, variations: updatedVariations } : tool));
+  };
+
+  const handleMediaUpload = async (
     event: React.ChangeEvent<HTMLInputElement>,
     field: 'videoUrl' | 'instructionImageUrl',
     acceptedType: 'video' | 'image'
@@ -85,11 +101,30 @@ export const AdminToolManager: React.FC<AdminToolManagerProps> = ({
       return;
     }
 
-    // Media is stored with the curriculum in browser storage for this prototype.
-    // Keeping the cap modest avoids silently exhausting the browser's local storage quota.
-    const maxSize = acceptedType === 'video' ? 3 * 1024 * 1024 : 2 * 1024 * 1024;
+    const maxSize = acceptedType === 'video' ? 500 * 1024 * 1024 : 2 * 1024 * 1024;
     if (file.size > maxSize) {
-      setStatusMessage(`${file.name} is too large. Use a hosted URL for videos above 3 MB or images above 2 MB.`);
+      setStatusMessage(`${file.name} is too large. Uploaded videos can be up to 500 MB; images can be up to 2 MB.`);
+      return;
+    }
+
+    if (acceptedType === 'video') {
+      try {
+        setStatusMessage(`Saving ${file.name} to the browser media library…`);
+        const videoStorageKey = await saveTutorialVideo(file);
+        if (!currentTool) return;
+        const updatedVariations = [...currentTool.variations];
+        updatedVariations[selectedVariationIndex] = {
+          ...updatedVariations[selectedVariationIndex],
+          videoUrl: '',
+          videoStorageKey,
+          videoFileName: file.name,
+        };
+        onSaveTools(tools.map((tool) => tool.id === currentTool.id ? { ...currentTool, variations: updatedVariations } : tool));
+        setStatusMessage(`Tutorial video uploaded: ${file.name}`);
+      } catch (error) {
+        console.error('Failed to save tutorial video', error);
+        setStatusMessage('The video could not be saved. Check available browser storage, then try again.');
+      }
       return;
     }
 
@@ -450,7 +485,7 @@ export const AdminToolManager: React.FC<AdminToolManagerProps> = ({
                         <input
                           type="url"
                           value={currentVar.videoUrl || ''}
-                          onChange={(e) => handleUpdateVariation('videoUrl', e.target.value)}
+                          onChange={(e) => handleSetVideoUrl(e.target.value)}
                           placeholder="Paste a direct .mp4 or .webm URL"
                           className="w-full bg-[#121316] border border-[#353945] rounded pl-9 pr-3 py-1.5 text-white font-mono"
                         />
@@ -461,7 +496,11 @@ export const AdminToolManager: React.FC<AdminToolManagerProps> = ({
                         <input type="file" accept="video/mp4,video/webm,video/ogg" className="sr-only" onChange={(event) => handleMediaUpload(event, 'videoUrl', 'video')} />
                       </label>
                     </div>
-                    <p className="mt-1 text-[10px] text-[#697082]">Small uploads (up to 3 MB) are saved in this browser. Use a direct hosted URL for larger production videos.</p>
+                    <p className="mt-1 text-[10px] text-[#697082]">
+                      {currentVar.videoStorageKey
+                        ? `Uploaded locally: ${currentVar.videoFileName || 'tutorial video'}. Available in this browser only.`
+                        : 'Uploads up to 500 MB are saved in this browser. Use a direct hosted URL when students need access on other devices.'}
+                    </p>
                   </div>
 
                   <div className="rounded-lg border border-[#2e3441] bg-[#151619] p-3">

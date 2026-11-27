@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { AutoCADTool, AutoCADVariation } from '../../types/cad';
 import { useAuth } from '../../context/AuthContext';
+import { getTutorialVideo } from '../../utils/mediaStorage';
 import {
   Play,
   Pause,
@@ -51,20 +52,44 @@ export const TutorialPlayer: React.FC<TutorialPlayerProps> = ({
   const [playbackRate, setPlaybackRate] = useState(1);
   const [simStep, setSimStep] = useState(0);
   const [useAnimatedSim, setUseAnimatedSim] = useState(!variation.videoUrl);
+  const [uploadedVideoUrl, setUploadedVideoUrl] = useState<string | null>(null);
+  const activeVideoUrl = uploadedVideoUrl || variation.videoUrl;
 
   const isCompleted = currentUser?.completedTutorials.includes(variation.id) || false;
   const isBookmarked = currentUser?.bookmarkedTutorials.includes(variation.id) || false;
 
-  // Reset states when variation changes
+  // Resolve locally-uploaded videos from IndexedDB into a playable object URL.
+  useEffect(() => {
+    let objectUrl: string | null = null;
+    let isActive = true;
+    setUploadedVideoUrl(null);
+
+    if (variation.videoStorageKey) {
+      getTutorialVideo(variation.videoStorageKey)
+        .then((video) => {
+          if (!video || !isActive) return;
+          objectUrl = URL.createObjectURL(video);
+          setUploadedVideoUrl(objectUrl);
+        })
+        .catch(() => setUploadedVideoUrl(null));
+    }
+
+    return () => {
+      isActive = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [variation.videoStorageKey]);
+
+  // Reset states when variation or its available video changes.
   useEffect(() => {
     setIsPlaying(false);
     setCurrentTime(0);
     setSimStep(0);
-    setUseAnimatedSim(!variation.videoUrl);
+    setUseAnimatedSim(!activeVideoUrl);
     if (videoRef.current) {
       videoRef.current.currentTime = 0;
     }
-  }, [variation.id, variation.videoUrl]);
+  }, [variation.id, activeVideoUrl]);
 
   // Handle video play/pause
   const togglePlay = () => {
@@ -347,11 +372,11 @@ export const TutorialPlayer: React.FC<TutorialPlayerProps> = ({
                   </p>
                 </div>
               </div>
-            ) : variation.videoUrl ? (
+            ) : activeVideoUrl ? (
               /* Real HTML5 Video Player */
               <video
                 ref={videoRef}
-                src={variation.videoUrl}
+                src={activeVideoUrl}
                 onTimeUpdate={handleTimeUpdate}
                 onLoadedMetadata={handleLoadedMetadata}
                 onEnded={() => {
