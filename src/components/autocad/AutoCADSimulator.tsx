@@ -28,7 +28,8 @@ export const AutoCADSimulator: React.FC<AutoCADSimulatorProps> = ({
   initialVariationId = 'circle-radius',
   onReturnToDashboard,
 }) => {
-  const { setLastVisited } = useAuth();
+  const { setLastVisited, currentUser } = useAuth();
+  const isAdmin = currentUser?.role === 'admin';
 
   const [selectedToolId, setSelectedToolId] = useState<string>(initialToolId);
   const [selectedVariationId, setSelectedVariationId] = useState<string>(initialVariationId);
@@ -95,7 +96,8 @@ export const AutoCADSimulator: React.FC<AutoCADSimulatorProps> = ({
       <TopMenuBar
         onSelectTool={handleSelectTool}
         onReturnToDashboard={onReturnToDashboard}
-        onOpenAdminManager={() => setIsAdminOpen(true)}
+        onOpenAdminManager={() => isAdmin && setIsAdminOpen(true)}
+        isAdmin={isAdmin}
         currentDrawingName="Drawing1.dwg"
       />
 
@@ -157,13 +159,13 @@ export const AutoCADSimulator: React.FC<AutoCADSimulatorProps> = ({
       <StatusBar cursorCoords={cursorCoords} />
 
       {/* Admin Tool Database Manager Modal */}
-      <AdminToolManager
+      {isAdmin && <AdminToolManager
         isOpen={isAdminOpen}
         onClose={() => setIsAdminOpen(false)}
         tools={tools}
         onSaveTools={onSaveTools}
         onResetTools={onResetTools}
-      />
+      />}
     </div>
   );
 };

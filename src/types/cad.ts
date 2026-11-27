@@ -23,6 +23,9 @@ export interface AutoCADVariation {
   commandAlias: string;
   videoUrl?: string;
   videoDuration?: string;
+  /** A screenshot, diagram, or annotated image that supports the written steps. */
+  instructionImageUrl?: string;
+  instructionImageAlt?: string;
   iconPath?: string;
   simulationConfig?: {
     drawType: string;
@@ -56,6 +59,7 @@ export interface UserAccount {
   lastName: string;
   email: string;
   passwordHash?: string;
+  role?: 'admin' | 'student';
   avatarUrl?: string;
   createdAt: string;
   completedTutorials: string[]; // list of variation IDs or tool IDs

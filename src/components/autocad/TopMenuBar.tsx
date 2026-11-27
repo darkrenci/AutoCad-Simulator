@@ -23,6 +23,7 @@ interface TopMenuBarProps {
   onSelectTool: (toolId: string, variationId?: string) => void;
   onReturnToDashboard: () => void;
   onOpenAdminManager: () => void;
+  isAdmin: boolean;
   currentDrawingName?: string;
 }
 
@@ -30,6 +31,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   onSelectTool,
   onReturnToDashboard,
   onOpenAdminManager,
+  isAdmin,
   currentDrawingName = 'Drawing1.dwg',
 }) => {
   const { currentUser } = useAuth();
@@ -116,8 +118,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
       items: [
         { label: 'Inquiry / Distance', shortcut: 'DIST', action: () => onSelectTool('measure', 'measure-distance') },
         { label: 'Inquiry / Area', shortcut: 'AREA', action: () => onSelectTool('measure', 'measure-area') },
-        { divider: true },
-        { label: 'Manage Tools Database (Admin)', shortcut: 'Ctrl+M', action: onOpenAdminManager },
+        ...(isAdmin ? [{ divider: true }, { label: 'Manage Tools Database (Admin)', shortcut: 'Ctrl+M', action: onOpenAdminManager }] : []),
       ],
     },
     {
@@ -224,7 +225,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                   <FileText className="w-3.5 h-3.5" />
                   <span>New Drawing...</span>
                 </button>
-                <button
+                {isAdmin && <button
                   onClick={() => {
                     setIsAppMenuOpen(false);
                     onOpenAdminManager();
@@ -233,7 +234,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                 >
                   <Database className="w-3.5 h-3.5 text-[#38bdf8]" />
                   <span>Manage Tools Database (Admin)</span>
-                </button>
+                </button>}
                 <div className="border-t border-[#313540] my-1" />
                 <button
                   onClick={() => {
@@ -313,14 +314,14 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
         {/* Right: Quick Controls & Dashboard Link */}
         <div className="flex items-center space-x-2">
           {/* Admin Database Button */}
-          <button
+          {isAdmin && <button
             onClick={onOpenAdminManager}
             className="flex items-center space-x-1 px-2 py-0.5 rounded bg-[#2b2f3a] hover:bg-[#363a47] text-[#9fb3d0] hover:text-white border border-[#3b4050] text-[11px] transition"
             title="Edit tools, descriptions, and video links"
           >
             <Database className="w-3 h-3 text-[#38bdf8]" />
             <span className="hidden sm:inline">Admin Tools DB</span>
-          </button>
+          </button>}
 
           {/* Return to Dashboard CTA */}
           <button

@@ -496,6 +496,21 @@ export const TutorialPlayer: React.FC<TutorialPlayerProps> = ({
                   </div>
                 ))}
               </div>
+
+              {variation.instructionImageUrl && (
+                <figure className="pt-2 space-y-2">
+                  <div className="overflow-hidden rounded-lg border border-[#38404d] bg-[#141518]">
+                    <img
+                      src={variation.instructionImageUrl}
+                      alt={variation.instructionImageAlt || `Instruction visual for ${variation.name}`}
+                      className="w-full max-h-[440px] object-contain"
+                    />
+                  </div>
+                  <figcaption className="text-xs text-[#8c92a2]">
+                    Instruction visual for {variation.name}
+                  </figcaption>
+                </figure>
+              )}
             </div>
 
             {/* Practical Architectural & Engineering Examples */}

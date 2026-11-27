@@ -12,6 +12,8 @@ import {
   Edit2,
   Check,
   Video,
+  Image,
+  UploadCloud,
 } from 'lucide-react';
 
 interface AdminToolManagerProps {
@@ -67,6 +69,37 @@ export const AdminToolManager: React.FC<AdminToolManagerProps> = ({
       .map((s) => s.trim())
       .filter(Boolean);
     handleUpdateVariation('steps', stepsArray);
+  };
+
+  const handleMediaUpload = (
+    event: React.ChangeEvent<HTMLInputElement>,
+    field: 'videoUrl' | 'instructionImageUrl',
+    acceptedType: 'video' | 'image'
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith(`${acceptedType}/`)) {
+      setStatusMessage(`Choose a valid ${acceptedType} file.`);
+      return;
+    }
+
+    // Media is stored with the curriculum in browser storage for this prototype.
+    // Keeping the cap modest avoids silently exhausting the browser's local storage quota.
+    const maxSize = acceptedType === 'video' ? 3 * 1024 * 1024 : 2 * 1024 * 1024;
+    if (file.size > maxSize) {
+      setStatusMessage(`${file.name} is too large. Use a hosted URL for videos above 3 MB or images above 2 MB.`);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      handleUpdateVariation(field, reader.result as string);
+      setStatusMessage(`${acceptedType === 'video' ? 'Tutorial video' : 'Instruction image'} uploaded: ${file.name}`);
+    };
+    reader.onerror = () => setStatusMessage(`Could not read ${file.name}. Please try again.`);
+    reader.readAsDataURL(file);
   };
 
   const handleAddVariation = () => {
@@ -176,7 +209,7 @@ export const AdminToolManager: React.FC<AdminToolManagerProps> = ({
                 AutoCAD Curriculum & Tools Database Manager (Admin)
               </h2>
               <p className="text-xs text-[#8c92a2]">
-                Add or edit AutoCAD tools, variations, video URLs, and step instructions without code changes.
+                Upload tutorial media and instruction images for every AutoCAD tool variation.
               </p>
             </div>
           </div>
@@ -409,18 +442,63 @@ export const AdminToolManager: React.FC<AdminToolManagerProps> = ({
 
                   <div>
                     <label className="block text-xs text-[#8c92a2] mb-1">
-                      Video URL (mp4 / WebM / Cloudinary / Google Storage):
+                      Tutorial Video (upload or direct URL):
                     </label>
-                    <div className="relative">
-                      <Video className="w-4 h-4 text-[#697082] absolute left-3 top-2.5" />
-                      <input
-                        type="url"
-                        value={currentVar.videoUrl || ''}
-                        onChange={(e) => handleUpdateVariation('videoUrl', e.target.value)}
-                        placeholder="https://example.com/videos/autocad_circle_center_radius.mp4"
-                        className="w-full bg-[#121316] border border-[#353945] rounded pl-9 pr-3 py-1.5 text-white font-mono"
-                      />
+                    <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
+                      <div className="relative">
+                        <Video className="w-4 h-4 text-[#697082] absolute left-3 top-2.5" />
+                        <input
+                          type="url"
+                          value={currentVar.videoUrl || ''}
+                          onChange={(e) => handleUpdateVariation('videoUrl', e.target.value)}
+                          placeholder="Paste a direct .mp4 or .webm URL"
+                          className="w-full bg-[#121316] border border-[#353945] rounded pl-9 pr-3 py-1.5 text-white font-mono"
+                        />
+                      </div>
+                      <label className="cursor-pointer px-3 py-1.5 bg-[#252a35] hover:bg-[#313846] border border-[#3b4050] rounded text-[#cfd3dd] flex items-center justify-center gap-1.5">
+                        <UploadCloud className="w-3.5 h-3.5 text-[#38bdf8]" />
+                        <span>Upload video</span>
+                        <input type="file" accept="video/mp4,video/webm,video/ogg" className="sr-only" onChange={(event) => handleMediaUpload(event, 'videoUrl', 'video')} />
+                      </label>
                     </div>
+                    <p className="mt-1 text-[10px] text-[#697082]">Small uploads (up to 3 MB) are saved in this browser. Use a direct hosted URL for larger production videos.</p>
+                  </div>
+
+                  <div className="rounded-lg border border-[#2e3441] bg-[#151619] p-3">
+                    <div className="flex items-center justify-between gap-3 mb-2">
+                      <label className="block text-xs text-[#cfd3dd] font-semibold">Instruction Image</label>
+                      {currentVar.instructionImageUrl && (
+                        <button onClick={() => handleUpdateVariation('instructionImageUrl', '')} className="text-[11px] text-red-300 hover:text-red-200">Remove image</button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
+                      <div className="relative">
+                        <Image className="w-4 h-4 text-[#697082] absolute left-3 top-2.5" />
+                        <input
+                          type="url"
+                          value={currentVar.instructionImageUrl || ''}
+                          onChange={(e) => handleUpdateVariation('instructionImageUrl', e.target.value)}
+                          placeholder="Paste an image URL or upload a PNG/JPG"
+                          className="w-full bg-[#121316] border border-[#353945] rounded pl-9 pr-3 py-1.5 text-white font-mono"
+                        />
+                      </div>
+                      <label className="cursor-pointer px-3 py-1.5 bg-[#252a35] hover:bg-[#313846] border border-[#3b4050] rounded text-[#cfd3dd] flex items-center justify-center gap-1.5">
+                        <UploadCloud className="w-3.5 h-3.5 text-[#38bdf8]" />
+                        <span>Upload image</span>
+                        <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" onChange={(event) => handleMediaUpload(event, 'instructionImageUrl', 'image')} />
+                      </label>
+                    </div>
+                    <input
+                      type="text"
+                      value={currentVar.instructionImageAlt || ''}
+                      onChange={(e) => handleUpdateVariation('instructionImageAlt', e.target.value)}
+                      placeholder="Image description for students and screen readers"
+                      className="mt-2 w-full bg-[#121316] border border-[#353945] rounded px-3 py-1.5 text-white"
+                    />
+                    {currentVar.instructionImageUrl && (
+                      <img src={currentVar.instructionImageUrl} alt="Instruction preview" className="mt-3 h-32 max-w-full rounded border border-[#3a4050] object-contain bg-[#0f1013]" />
+                    )}
+                    <p className="mt-2 text-[10px] text-[#697082]">Use one annotated screenshot or diagram that explains the active variation.</p>
                   </div>
 
                   <div>

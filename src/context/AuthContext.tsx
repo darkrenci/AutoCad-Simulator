@@ -32,11 +32,26 @@ const SESSION_STORAGE_KEY = 'autocad_current_session_v1';
 
 const DEFAULT_USERS: UserAccount[] = [
   {
+    id: 'admin-platform-1',
+    firstName: 'Platform',
+    lastName: 'Administrator',
+    email: 'admin@autocadlearn.com',
+    passwordHash: 'Admin123!',
+    role: 'admin',
+    avatarUrl: 'https://api.dicebear.com/7.x/initials/svg?seed=AutoCAD%20Admin',
+    createdAt: new Date().toISOString(),
+    completedTutorials: [],
+    bookmarkedTutorials: [],
+    lastVisitedToolId: 'circle',
+    lastVisitedVariationId: 'circle-radius',
+  },
+  {
     id: 'user-demo-1',
     firstName: 'Alex',
     lastName: 'Mercer',
     email: 'alex.mercer@autocadlearn.com',
     passwordHash: 'Demo123!',
+    role: 'student',
     avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
     createdAt: new Date().toISOString(),
     completedTutorials: ['circle-radius', 'line-standard', 'rect-standard', 'trim-quick'],
@@ -50,6 +65,7 @@ const DEFAULT_USERS: UserAccount[] = [
     lastName: 'Gabiana',
     email: 'rencygabiana@gmail.com',
     passwordHash: 'GoogleOAuth2026',
+    role: 'student',
     avatarUrl: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
     createdAt: new Date().toISOString(),
     completedTutorials: ['circle-radius', 'circle-diameter', 'line-standard'],
@@ -67,15 +83,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     try {
       const savedUsersJson = localStorage.getItem(USERS_STORAGE_KEY);
-      if (!savedUsersJson) {
-        localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(DEFAULT_USERS));
-      }
+      const savedUsers: UserAccount[] = savedUsersJson ? JSON.parse(savedUsersJson) : [];
+      // Merge seeded accounts on every launch so existing browsers receive the admin account.
+      const users = DEFAULT_USERS.map((seededUser) => {
+        const existing = savedUsers.find((user) => user.id === seededUser.id || user.email.toLowerCase() === seededUser.email.toLowerCase());
+        return existing ? { ...seededUser, ...existing, role: seededUser.role } : seededUser;
+      }).concat(savedUsers.filter((user) => !DEFAULT_USERS.some((seededUser) => seededUser.id === user.id || seededUser.email.toLowerCase() === user.email.toLowerCase())));
+      localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
 
       const activeSession = localStorage.getItem(SESSION_STORAGE_KEY);
       if (activeSession) {
-        const users: UserAccount[] = savedUsersJson
-          ? JSON.parse(savedUsersJson)
-          : DEFAULT_USERS;
         const matched = users.find((u) => u.id === activeSession);
         if (matched) {
           setCurrentUser(matched);
@@ -91,7 +108,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const getUsers = (): UserAccount[] => {
     try {
       const data = localStorage.getItem(USERS_STORAGE_KEY);
-      return data ? JSON.parse(data) : DEFAULT_USERS;
+      const storedUsers: UserAccount[] = data ? JSON.parse(data) : [];
+      return DEFAULT_USERS.map((seededUser) => {
+        const existing = storedUsers.find((user) => user.id === seededUser.id || user.email.toLowerCase() === seededUser.email.toLowerCase());
+        return existing ? { ...seededUser, ...existing, role: seededUser.role } : seededUser;
+      }).concat(storedUsers.filter((user) => !DEFAULT_USERS.some((seededUser) => seededUser.id === user.id || seededUser.email.toLowerCase() === user.email.toLowerCase())));
     } catch {
       return DEFAULT_USERS;
     }
@@ -130,6 +151,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       lastName: lastName.trim(),
       email: email.trim().toLowerCase(),
       passwordHash: password,
+      role: 'student',
       avatarUrl: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(firstName + ' ' + lastName)}`,
       createdAt: new Date().toISOString(),
       completedTutorials: [],
@@ -192,6 +214,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         firstName: fName,
         lastName: lName,
         email: trimmed,
+        role: 'student',
         avatarUrl: `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(customName)}`,
         createdAt: new Date().toISOString(),
         completedTutorials: ['circle-radius', 'line-standard'],
