@@ -529,21 +529,7 @@ export const TutorialPlayer: React.FC<TutorialPlayerProps> = ({
                 <span>Step-by-Step Instructions</span>
               </h2>
 
-              <div className="space-y-3">
-                {variation.steps.map((step, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-start space-x-3 p-3 bg-[#17181c] border border-[#2a2d36] rounded-lg text-xs"
-                  >
-                    <span className="w-5 h-5 rounded-full bg-[#007acc]/20 border border-[#007acc]/50 text-[#38bdf8] flex items-center justify-center font-bold shrink-0 text-[11px]">
-                      {idx + 1}
-                    </span>
-                    <span className="text-[#d8dce6] leading-relaxed pt-0.5">{step}</span>
-                  </div>
-                ))}
-              </div>
-
-              {variation.instructionImageUrl && (
+              {variation.instructionImageUrl ? (
                 <figure className="pt-2 space-y-2">
                   <div className="overflow-hidden rounded-lg border border-[#38404d] bg-[#141518]">
                     <img
@@ -556,6 +542,20 @@ export const TutorialPlayer: React.FC<TutorialPlayerProps> = ({
                     Instruction visual for {variation.name}
                   </figcaption>
                 </figure>
+              ) : (
+                <div className="space-y-3">
+                  {variation.steps.map((step, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-start space-x-3 p-3 bg-[#17181c] border border-[#2a2d36] rounded-lg text-xs"
+                    >
+                      <span className="w-5 h-5 rounded-full bg-[#007acc]/20 border border-[#007acc]/50 text-[#38bdf8] flex items-center justify-center font-bold shrink-0 text-[11px]">
+                        {idx + 1}
+                      </span>
+                      <span className="text-[#d8dce6] leading-relaxed pt-0.5">{step}</span>
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
 

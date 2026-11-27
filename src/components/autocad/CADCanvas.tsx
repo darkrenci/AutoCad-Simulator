@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { AutoCADTool, AutoCADVariation, LayerItem } from '../../types/cad';
 import { TutorialPlayer } from './TutorialPlayer';
 import { ARCHITECTURAL_FLOOR_PLAN_ELEMENTS, DEFAULT_CAD_LAYERS } from '../../data/sampleDrawing';
@@ -50,6 +50,8 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
   const [practiceCurrentPos, setPracticeCurrentPos] = useState<{ x: number; y: number }>({ x: 250, y: 150 });
   const [practiceSuccess, setPracticeSuccess] = useState(false);
   const [radiusInput, setRadiusInput] = useState('50');
+  const [drawnLines, setDrawnLines] = useState<Array<{ id: string; start: { x: number; y: number }; end: { x: number; y: number } }>>([]);
+  const [lineStart, setLineStart] = useState<{ x: number; y: number } | null>(null);
 
   const canvasRef = useRef<HTMLDivElement>(null);
 
@@ -74,20 +76,37 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
     const clickX = e.clientX - rect.left;
     const clickY = e.clientY - rect.top;
 
-    if (practiceStep === 0) {
-      setPracticeCenter({ x: clickX, y: clickY });
-      setPracticeStep(1);
-    } else if (practiceStep === 1) {
-      setPracticeStep(2);
-      setPracticeSuccess(true);
+    if (!lineStart) {
+      setLineStart({ x: clickX, y: clickY });
+      return;
     }
+
+    const end = { x: clickX, y: clickY };
+    setDrawnLines((lines) => [...lines, { id: `line-${Date.now()}-${lines.length}`, start: lineStart, end }]);
+    setLineStart(end);
   };
 
   const resetPractice = () => {
     setPracticeStep(0);
     setPracticeCenter(null);
     setPracticeSuccess(false);
+    setDrawnLines([]);
+    setLineStart(null);
   };
+
+  const finishLine = () => setLineStart(null);
+  const undoLastLine = () => {
+    setDrawnLines((lines) => lines.slice(0, -1));
+    setLineStart(null);
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (activeTab === 'interactive' && event.key === 'Escape') finishLine();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [activeTab]);
 
   const toggleLayerVisibility = (layerId: string) => {
     setLayers(
@@ -140,17 +159,6 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
               <span>Try CAD Simulator</span>
             </button>
 
-            <button
-              onClick={() => setActiveTab('blueprint')}
-              className={`px-3 py-1 rounded-md transition flex items-center space-x-1.5 ${
-                activeTab === 'blueprint'
-                  ? 'bg-[#007acc] text-white font-medium shadow-xs'
-                  : 'text-[#8c92a2] hover:text-white'
-              }`}
-            >
-              <Layers className="w-3 h-3 text-emerald-400" />
-              <span>Architectural Plan</span>
-            </button>
           </div>
         </div>
       </div>
@@ -193,6 +201,12 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Reset</span>
                 </button>
+              </div>
+
+              <div className="flex items-center gap-3 border-t border-[#353945] pt-2 text-xs">
+                <button onClick={(e) => { e.stopPropagation(); finishLine(); }} className="text-[#38bdf8] hover:text-white">Finish line (Esc)</button>
+                <button onClick={(e) => { e.stopPropagation(); undoLastLine(); }} disabled={!drawnLines.length} className="text-[#8c92a2] hover:text-white disabled:opacity-40">Undo last</button>
+                <button onClick={(e) => { e.stopPropagation(); resetPractice(); }} className="text-[#8c92a2] hover:text-white">Clear drawing</button>
               </div>
 
               {/* Dynamic Step Guidance based on Active Tool */}
@@ -279,6 +293,28 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
 
             {/* Interactive SVG Geometry Drawing Surface */}
             <svg className="absolute inset-0 w-full h-full pointer-events-none">
+              {drawnLines.map((line) => (
+                <line
+                  key={line.id}
+                  x1={line.start.x}
+                  y1={line.start.y}
+                  x2={line.end.x}
+                  y2={line.end.y}
+                  stroke="#00ffff"
+                  strokeWidth="2.5"
+                />
+              ))}
+              {lineStart && (
+                <line
+                  x1={lineStart.x}
+                  y1={lineStart.y}
+                  x2={practiceCurrentPos.x}
+                  y2={practiceCurrentPos.y}
+                  stroke="#38bdf8"
+                  strokeWidth="2"
+                  strokeDasharray="6 4"
+                />
+              )}
               {/* Practice Anchor / Center Point */}
               {practiceCenter && (
                 <g>
