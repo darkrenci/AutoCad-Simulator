@@ -44,6 +44,7 @@ export const TutorialPlayer: React.FC<TutorialPlayerProps> = ({
 }) => {
   const { currentUser, markTutorialComplete, toggleBookmark } = useAuth();
   const videoRef = useRef<HTMLVideoElement>(null);
+  const playerFrameRef = useRef<HTMLDivElement>(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -148,6 +149,19 @@ export const TutorialPlayer: React.FC<TutorialPlayerProps> = ({
     }
   };
 
+  const enterTheaterMode = async () => {
+    if (!playerFrameRef.current) return;
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await playerFrameRef.current.requestFullscreen();
+      }
+    } catch {
+      // Fullscreen may be unavailable in an embedded browser preview.
+    }
+  };
+
   // Animated simulation timer
   useEffect(() => {
     let timer: NodeJS.Timeout;
@@ -236,7 +250,7 @@ export const TutorialPlayer: React.FC<TutorialPlayerProps> = ({
       {/* Main Video & CAD Workspace Container */}
       <div className="p-4 sm:p-6 space-y-6">
         {/* Video Player Box inside the AutoCAD Workspace */}
-        <div className="bg-[#151619] border border-[#2e313c] rounded-xl overflow-hidden shadow-2xl relative">
+        <div ref={playerFrameRef} className="bg-[#151619] border border-[#2e313c] rounded-xl overflow-hidden shadow-2xl relative">
           {/* Top Video Header Tabs */}
           <div className="bg-[#1e2026] px-4 py-2 border-b border-[#2d303a] flex items-center justify-between text-xs">
             <div className="flex items-center space-x-3">
@@ -271,7 +285,7 @@ export const TutorialPlayer: React.FC<TutorialPlayerProps> = ({
           </div>
 
           {/* Player Display Area */}
-          <div className="relative aspect-video max-h-[460px] w-full bg-[#17181c] flex items-center justify-center overflow-hidden">
+          <div className="relative aspect-video max-h-[680px] w-full bg-[#17181c] flex items-center justify-center overflow-hidden">
             {useAnimatedSim ? (
               /* Interactive Animated CAD Simulation Canvas */
               <div className="w-full h-full relative bg-cad-grid p-6 flex flex-col justify-between select-none">
@@ -476,6 +490,13 @@ export const TutorialPlayer: React.FC<TutorialPlayerProps> = ({
                   {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
                 </button>
               )}
+              <button
+                onClick={enterTheaterMode}
+                className="p-1.5 text-[#8c92a2] hover:text-white rounded hover:bg-[#282b35] transition"
+                title="Open video in theater mode"
+              >
+                <Maximize2 className="w-4 h-4" />
+              </button>
             </div>
           </div>
         </div>
