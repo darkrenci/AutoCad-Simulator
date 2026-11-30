@@ -531,14 +531,14 @@ export const TutorialPlayer: React.FC<TutorialPlayerProps> = ({
 
               {variation.instructionImageUrl ? (
                 <figure className="pt-2 space-y-2">
-                  <div className="overflow-hidden rounded-lg border border-[#38404d] bg-[#141518]">
+                  <div className="w-full max-w-md mx-auto overflow-hidden rounded-lg border border-[#38404d] bg-[#141518]">
                     <img
                       src={variation.instructionImageUrl}
                       alt={variation.instructionImageAlt || `Instruction visual for ${variation.name}`}
-                      className="w-full max-h-[440px] object-contain"
+                      className="w-full h-auto block"
                     />
                   </div>
-                  <figcaption className="text-xs text-[#8c92a2]">
+                  <figcaption className="max-w-md mx-auto text-xs text-[#8c92a2]">
                     Instruction visual for {variation.name}
                   </figcaption>
                 </figure>
