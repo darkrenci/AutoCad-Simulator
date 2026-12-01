@@ -131,7 +131,7 @@ export const AdminToolManager: React.FC<AdminToolManagerProps> = ({
     const reader = new FileReader();
     reader.onload = () => {
       handleUpdateVariation(field, reader.result as string);
-      setStatusMessage(`${acceptedType === 'video' ? 'Tutorial video' : 'Instruction image'} uploaded: ${file.name}`);
+      setStatusMessage(`Instruction image uploaded: ${file.name}`);
     };
     reader.onerror = () => setStatusMessage(`Could not read ${file.name}. Please try again.`);
     reader.readAsDataURL(file);

@@ -19,6 +19,16 @@ import {
   Plus,
 } from 'lucide-react';
 
+type Point = { x: number; y: number };
+
+function circumcircle(a: Point, b: Point, c: Point) {
+  const d = 2 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y));
+  if (Math.abs(d) < 0.001) return null;
+  const aa = a.x ** 2 + a.y ** 2, bb = b.x ** 2 + b.y ** 2, cc = c.x ** 2 + c.y ** 2;
+  const center = { x: (aa * (b.y - c.y) + bb * (c.y - a.y) + cc * (a.y - b.y)) / d, y: (aa * (c.x - b.x) + bb * (a.x - c.x) + cc * (b.x - a.x)) / d };
+  return { center, radius: Math.hypot(a.x - center.x, a.y - center.y) };
+}
+
 interface CADCanvasProps {
   currentTool: AutoCADTool;
   currentVariation: AutoCADVariation;
@@ -52,6 +62,14 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
   const [radiusInput, setRadiusInput] = useState('50');
   const [drawnLines, setDrawnLines] = useState<Array<{ id: string; start: { x: number; y: number }; end: { x: number; y: number } }>>([]);
   const [lineStart, setLineStart] = useState<{ x: number; y: number } | null>(null);
+  const [shapes, setShapes] = useState<Array<{ kind: 'circle' | 'diameter' | 'circle2p' | 'rectangle' | 'ray' | 'xline' | 'ellipse'; start: { x: number; y: number }; end: { x: number; y: number } }>>([]);
+  const [threePointShapes, setThreePointShapes] = useState<Array<{ kind: 'circle3p' | 'arc3p'; points: [Point, Point, Point] }>>([]);
+  const [pendingPoints, setPendingPoints] = useState<Point[]>([]);
+  const [drawingMessage, setDrawingMessage] = useState('');
+  const [selectedObject, setSelectedObject] = useState<{ group: 'line' | 'shape' | 'three'; index: number } | null>(null);
+  const [moveBase, setMoveBase] = useState<Point | null>(null);
+  const modifyCommand = ['erase', 'move', 'copy'].includes(currentTool.id) ? currentTool.id : null;
+  const drawingKind = currentVariation.id === 'circle-3p' ? 'circle3p' : currentVariation.id === 'arc-3point' ? 'arc3p' : currentVariation.id === 'line-ray' ? 'ray' : ['line-xline', 'draw-xline'].includes(currentVariation.id) ? 'xline' : currentVariation.id === 'circle-radius' ? 'circle' : currentVariation.id === 'circle-diameter' ? 'diameter' : currentVariation.id === 'circle-2p' ? 'circle2p' : currentVariation.id === 'ellipse-center' ? 'ellipse' : currentTool.id === 'rectangle' && currentVariation.id === 'rect-standard' ? 'rectangle' : (currentTool.id === 'line' && ['line-standard', 'line-pline'].includes(currentVariation.id)) || currentTool.id === 'pline' ? 'line' : 'unsupported';
 
   const canvasRef = useRef<HTMLDivElement>(null);
 
@@ -71,10 +89,52 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
 
   const handlePracticeClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (activeTab !== 'interactive') return;
-    if (!canvasRef.current) return;
-    const rect = canvasRef.current.getBoundingClientRect();
+    const rect = e.currentTarget.getBoundingClientRect();
     const clickX = e.clientX - rect.left;
     const clickY = e.clientY - rect.top;
+
+    if (modifyCommand) {
+      if (!selectedObject || modifyCommand === 'erase') return;
+      if (!moveBase) { setMoveBase({ x: clickX, y: clickY }); return; }
+      const dx = clickX - moveBase.x, dy = clickY - moveBase.y;
+      const translate = (point: Point) => ({ x: point.x + dx, y: point.y + dy });
+      const { group, index } = selectedObject;
+      if (group === 'line') setDrawnLines((items) => {
+        const source = items[index];
+        if (!source) return items;
+        const updated = { ...source, id: modifyCommand === 'copy' ? `line-${Date.now()}-${Math.random()}` : source.id, start: translate(source.start), end: translate(source.end) };
+        return modifyCommand === 'copy' ? [...items, updated] : items.map((item, i) => i === index ? updated : item);
+      });
+      if (group === 'shape') setShapes((items) => {
+        const source = items[index];
+        if (!source) return items;
+        const updated = { ...source, start: translate(source.start), end: translate(source.end) };
+        return modifyCommand === 'copy' ? [...items, updated] : items.map((item, i) => i === index ? updated : item);
+      });
+      if (group === 'three') setThreePointShapes((items) => {
+        const source = items[index];
+        if (!source) return items;
+        const updated = { ...source, points: source.points.map(translate) as [Point, Point, Point] };
+        return modifyCommand === 'copy' ? [...items, updated] : items.map((item, i) => i === index ? updated : item);
+      });
+      setSelectedObject(null);
+      setMoveBase(null);
+      return;
+    }
+    if (drawingKind === 'unsupported') return;
+
+    if (drawingKind === 'circle3p' || drawingKind === 'arc3p') {
+      const next = [...pendingPoints, { x: clickX, y: clickY }];
+      if (next.length < 3) { setPendingPoints(next); return; }
+      if (!circumcircle(next[0], next[1], next[2])) {
+        setDrawingMessage('Choose three distinct points that are not on the same straight line.');
+        return;
+      }
+      setThreePointShapes((items) => [...items, { kind: drawingKind, points: [next[0], next[1], next[2]] }]);
+      setPendingPoints([]);
+      setDrawingMessage('');
+      return;
+    }
 
     if (!lineStart) {
       setLineStart({ x: clickX, y: clickY });
@@ -82,8 +142,27 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
     }
 
     const end = { x: clickX, y: clickY };
+    if (drawingKind !== 'line') {
+      if (Math.hypot(end.x - lineStart.x, end.y - lineStart.y) < 1) return;
+      setShapes((items) => [...items, { kind: drawingKind, start: lineStart, end }]);
+      setLineStart(null);
+      return;
+    }
     setDrawnLines((lines) => [...lines, { id: `line-${Date.now()}-${lines.length}`, start: lineStart, end }]);
     setLineStart(end);
+  };
+
+  const selectObject = (event: React.MouseEvent<SVGElement>, group: 'line' | 'shape' | 'three', index: number) => {
+    if (!modifyCommand) return;
+    event.stopPropagation();
+    if (modifyCommand === 'erase') {
+      if (group === 'line') setDrawnLines((items) => items.filter((_, i) => i !== index));
+      if (group === 'shape') setShapes((items) => items.filter((_, i) => i !== index));
+      if (group === 'three') setThreePointShapes((items) => items.filter((_, i) => i !== index));
+      return;
+    }
+    setSelectedObject({ group, index });
+    setMoveBase(null);
   };
 
   const resetPractice = () => {
@@ -91,14 +170,30 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
     setPracticeCenter(null);
     setPracticeSuccess(false);
     setDrawnLines([]);
+    setShapes([]);
+    setThreePointShapes([]);
+    setPendingPoints([]);
+    setDrawingMessage('');
+    setLineStart(null);
+    setSelectedObject(null);
+    setMoveBase(null);
+  };
+
+  const finishLine = () => { setLineStart(null); setPendingPoints([]); setDrawingMessage(''); setSelectedObject(null); setMoveBase(null); };
+  const undoLastLine = () => {
+    if (threePointShapes.length) setThreePointShapes((items) => items.slice(0, -1));
+    else if (shapes.length) setShapes((items) => items.slice(0, -1));
+    else setDrawnLines((lines) => lines.slice(0, -1));
     setLineStart(null);
   };
 
-  const finishLine = () => setLineStart(null);
-  const undoLastLine = () => {
-    setDrawnLines((lines) => lines.slice(0, -1));
+  useEffect(() => {
     setLineStart(null);
-  };
+    setPendingPoints([]);
+    setDrawingMessage('');
+    setSelectedObject(null);
+    setMoveBase(null);
+  }, [currentTool.id, currentVariation.id]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -186,6 +281,11 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
         {activeTab === 'interactive' && (
           <div
             onClick={handlePracticeClick}
+            onMouseMove={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              setPracticeCurrentPos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+              e.stopPropagation();
+            }}
             className="w-full h-full bg-cad-grid relative cursor-cad-crosshair p-6 flex flex-col justify-between"
           >
             {/* Guidance HUD Banner at top */}
@@ -195,7 +295,7 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
                   SIMULATOR: {currentTool.name.toUpperCase()} – {currentVariation.name.toUpperCase()}
                 </span>
                 <button
-                  onClick={resetPractice}
+                  onClick={(e) => { e.stopPropagation(); resetPractice(); }}
                   className="text-xs text-[#8c92a2] hover:text-white flex items-center space-x-1"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
@@ -205,12 +305,13 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
 
               <div className="flex items-center gap-3 border-t border-[#353945] pt-2 text-xs">
                 <button onClick={(e) => { e.stopPropagation(); finishLine(); }} className="text-[#38bdf8] hover:text-white">Finish line (Esc)</button>
-                <button onClick={(e) => { e.stopPropagation(); undoLastLine(); }} disabled={!drawnLines.length} className="text-[#8c92a2] hover:text-white disabled:opacity-40">Undo last</button>
+                <button onClick={(e) => { e.stopPropagation(); undoLastLine(); }} disabled={!drawnLines.length && !shapes.length && !threePointShapes.length} className="text-[#8c92a2] hover:text-white disabled:opacity-40">Undo last</button>
                 <button onClick={(e) => { e.stopPropagation(); resetPractice(); }} className="text-[#8c92a2] hover:text-white">Clear drawing</button>
               </div>
 
               {/* Dynamic Step Guidance based on Active Tool */}
-              {practiceStep === 0 && (
+              <p className="text-sm text-white">{modifyCommand ? (!selectedObject ? `Click an object to ${modifyCommand}.` : !moveBase ? 'Click a base point for the displacement.' : 'Click the destination point.') : drawingMessage || (drawingKind === 'unsupported' ? 'This tool variation is not yet available in the simulator.' : drawingKind === 'circle3p' || drawingKind === 'arc3p' ? `Click point ${pendingPoints.length + 1} of 3${drawingKind === 'arc3p' ? ' (start, through point, end)' : ''}.` : !lineStart ? `Click to place the ${['circle', 'diameter', 'ellipse'].includes(drawingKind) ? 'center' : 'first point'}.` : drawingKind === 'circle' ? 'Click to set the radius.' : drawingKind === 'diameter' ? 'Click to set the diameter.' : drawingKind === 'circle2p' ? 'Click the opposite end of the diameter.' : drawingKind === 'ellipse' ? 'Click to set the horizontal and vertical radii.' : drawingKind === 'rectangle' ? 'Click the opposite corner.' : drawingKind === 'ray' || drawingKind === 'xline' ? 'Click a second point to set the direction.' : 'Click to add a connected segment. Press Esc to finish.')}</p>
+              {false && practiceStep === 0 && (
                 <div className="space-y-1">
                   <p className="text-sm font-semibold text-white">
                     {currentTool.id === 'circle'
@@ -293,15 +394,40 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
 
             {/* Interactive SVG Geometry Drawing Surface */}
             <svg className="absolute inset-0 w-full h-full pointer-events-none">
-              {drawnLines.map((line) => (
+              {threePointShapes.map(({ kind, points }, index) => {
+                const circle = circumcircle(...points);
+                if (!circle) return null;
+                if (kind === 'circle3p') return <circle key={`three-${index}`} cx={circle.center.x} cy={circle.center.y} r={circle.radius} fill="none" stroke={selectedObject?.group === 'three' && selectedObject.index === index ? '#fbbf24' : '#00ffff'} strokeWidth="2.5" style={{ pointerEvents: modifyCommand ? 'stroke' : 'none', cursor: 'pointer' }} onClick={(e) => selectObject(e, 'three', index)} />;
+                const angle = (point: Point) => (Math.atan2(point.y - circle.center.y, point.x - circle.center.x) + Math.PI * 2) % (Math.PI * 2);
+                const start = angle(points[0]), middle = angle(points[1]), end = angle(points[2]);
+                const clockwiseSweep = (end - start + Math.PI * 2) % (Math.PI * 2);
+                const clockwise = (middle - start + Math.PI * 2) % (Math.PI * 2) <= clockwiseSweep;
+                const sweep = clockwise ? clockwiseSweep : Math.PI * 2 - clockwiseSweep;
+                return <path key={`three-${index}`} d={`M ${points[0].x} ${points[0].y} A ${circle.radius} ${circle.radius} 0 ${sweep > Math.PI ? 1 : 0} ${clockwise ? 1 : 0} ${points[2].x} ${points[2].y}`} fill="none" stroke={selectedObject?.group === 'three' && selectedObject.index === index ? '#fbbf24' : '#00ffff'} strokeWidth="2.5" style={{ pointerEvents: modifyCommand ? 'stroke' : 'none', cursor: 'pointer' }} onClick={(e) => selectObject(e, 'three', index)} />;
+              })}
+              {pendingPoints.map((point, index) => <circle key={`pending-${index}`} cx={point.x} cy={point.y} r="4" fill="#38bdf8" />)}
+              {shapes.map((shape, index) => {
+                const { start, end, kind } = shape;
+                const common = { fill: 'none', stroke: selectedObject?.group === 'shape' && selectedObject.index === index ? '#fbbf24' : '#00ffff', strokeWidth: 2.5, style: { pointerEvents: modifyCommand ? 'stroke' as const : 'none' as const, cursor: 'pointer' }, onClick: (e: React.MouseEvent<SVGElement>) => selectObject(e, 'shape', index) };
+                if (kind === 'circle' || kind === 'diameter' || kind === 'circle2p') return <circle key={index} cx={kind === 'circle2p' ? (start.x + end.x) / 2 : start.x} cy={kind === 'circle2p' ? (start.y + end.y) / 2 : start.y} r={Math.hypot(end.x - start.x, end.y - start.y) / (kind === 'circle' ? 1 : 2)} {...common} />;
+                if (kind === 'ellipse') return <ellipse key={index} cx={start.x} cy={start.y} rx={Math.abs(end.x - start.x)} ry={Math.abs(end.y - start.y)} {...common} />;
+                if (kind === 'rectangle') return <rect key={index} x={Math.min(start.x, end.x)} y={Math.min(start.y, end.y)} width={Math.abs(end.x - start.x)} height={Math.abs(end.y - start.y)} {...common} />;
+                const length = Math.hypot(end.x - start.x, end.y - start.y);
+                const dx = (end.x - start.x) / length * 10000;
+                const dy = (end.y - start.y) / length * 10000;
+                return <line key={index} x1={kind === 'xline' ? start.x - dx : start.x} y1={kind === 'xline' ? start.y - dy : start.y} x2={start.x + dx} y2={start.y + dy} {...common} />;
+              })}
+              {drawnLines.map((line, index) => (
                 <line
                   key={line.id}
                   x1={line.start.x}
                   y1={line.start.y}
                   x2={line.end.x}
                   y2={line.end.y}
-                  stroke="#00ffff"
+                  stroke={selectedObject?.group === 'line' && selectedObject.index === index ? '#fbbf24' : '#00ffff'}
                   strokeWidth="2.5"
+                  style={{ pointerEvents: modifyCommand ? 'stroke' : 'none', cursor: 'pointer' }}
+                  onClick={(e) => selectObject(e, 'line', index)}
                 />
               ))}
               {lineStart && (
