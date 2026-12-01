@@ -8,7 +8,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { AuthPage } from './components/auth/AuthPage';
 import { UserDashboard } from './components/dashboard/UserDashboard';
 import { AutoCADSimulator } from './components/autocad/AutoCADSimulator';
-import { INITIAL_AUTOCAD_TOOLS } from './data/autocadTools';
+import { INITIAL_AUTOCAD_TOOLS, organizeDrawCommands } from './data/autocadTools';
 import { AutoCADTool } from './types/cad';
 
 const TOOLS_STORAGE_KEY = 'autocad_tools_custom_db_v3';
@@ -21,7 +21,7 @@ function AppContent() {
     try {
       const saved = localStorage.getItem(TOOLS_STORAGE_KEY);
       if (saved) {
-        const parsed: AutoCADTool[] = JSON.parse(saved);
+        const parsed: AutoCADTool[] = organizeDrawCommands(JSON.parse(saved));
         const existingIds = new Set(parsed.map((t) => t.id));
         const missing = INITIAL_AUTOCAD_TOOLS.filter((t) => !existingIds.has(t.id));
         return [...parsed, ...missing];

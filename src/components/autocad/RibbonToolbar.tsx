@@ -817,8 +817,8 @@ export const RibbonToolbar: React.FC<RibbonToolbarProps> = ({
       title: 'Extended Draw Tools',
       items: [
         { id: 'dp-spline', name: 'Spline (Fit Points)', code: 'SPL', toolId: 'draw-more', variationId: 'draw-spline', description: 'Creates smooth curve through fit points.' },
-        { id: 'dp-xline', name: 'Construction Line (XLine)', code: 'XL', toolId: 'draw-more', variationId: 'draw-xline', description: 'Creates infinite projection lines.' },
-        { id: 'dp-ray', name: 'Ray', code: 'RAY', toolId: 'draw-more', description: 'Semi-infinite line starting from point.' },
+        { id: 'dp-xline', name: 'Construction Line (XLine)', code: 'XL', toolId: 'xline', variationId: 'line-xline', description: 'Creates infinite projection lines.' },
+        { id: 'dp-ray', name: 'Ray', code: 'RAY', toolId: 'ray', variationId: 'line-ray', description: 'Semi-infinite line starting from point.' },
         { id: 'dp-point', name: 'Multiple Points', code: 'POINT', toolId: 'draw-more', description: 'Creates coordinate point entities.' },
         { id: 'dp-divide', name: 'Divide', code: 'DIV', toolId: 'draw-more', description: 'Places points evenly along entity length.' },
         { id: 'dp-helix', name: 'Helix', code: 'HELIX', toolId: 'draw-more', description: 'Creates 2D/3D spiral spring or ramp.' },

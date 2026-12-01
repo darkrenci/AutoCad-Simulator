@@ -1,7 +1,7 @@
 import { AutoCADTool } from '../types/cad';
 import { EXTENDED_AUTOCAD_TOOLS } from './extendedTools';
 
-export const INITIAL_AUTOCAD_TOOLS: AutoCADTool[] = [
+const ORIGINAL_AUTOCAD_TOOLS: AutoCADTool[] = [
   // ==========================================
   // DRAW CATEGORY
   // ==========================================
@@ -1323,4 +1323,36 @@ export const INITIAL_AUTOCAD_TOOLS: AutoCADTool[] = [
   },
   ...EXTENDED_AUTOCAD_TOOLS,
 ];
+
+// Older curriculum databases grouped these independent Draw commands under Line.
+// Move the existing variation objects so admin-uploaded media and progress IDs survive.
+export function organizeDrawCommands(tools: AutoCADTool[]): AutoCADTool[] {
+  const line = tools.find((tool) => tool.id === 'line');
+  if (!line) return tools;
+  const assignments = [
+    { variationId: 'line-ray', id: 'ray', name: 'Ray', command: 'RAY', alias: 'RAY' },
+    { variationId: 'line-xline', id: 'xline', name: 'Construction Line', command: 'XLINE', alias: 'XL' },
+    { variationId: 'line-3dpoly', id: '3dpoly', name: '3D Polyline', command: '3DPOLY', alias: '3DPOLY' },
+    { variationId: 'line-mline', id: 'mline', name: 'Multiline', command: 'MLINE', alias: 'ML' },
+  ];
+  const moved = new Set([...assignments.map((item) => item.variationId), 'line-pline']);
+  const result = tools.map((tool) => {
+    if (tool.id === 'line') return { ...tool, variations: tool.variations.filter((variation) => !moved.has(variation.id)) };
+    if (tool.id === 'pline') {
+      const legacy = line.variations.find((variation) => variation.id === 'line-pline');
+      return legacy && !tool.variations.some((variation) => variation.id === legacy.id)
+        ? { ...tool, variations: [...tool.variations, legacy] } : tool;
+    }
+    if (tool.id === 'draw-more') return { ...tool, variations: tool.variations.filter((variation) => variation.id !== 'draw-xline') };
+    return tool;
+  });
+  for (const assignment of assignments) {
+    const variation = line.variations.find((item) => item.id === assignment.variationId);
+    if (!variation || result.some((tool) => tool.id === assignment.id)) continue;
+    result.push({ ...line, id: assignment.id, name: assignment.name, command: assignment.command, alias: assignment.alias, purpose: variation.purpose, shortDescription: variation.description, variations: [variation] });
+  }
+  return result;
+}
+
+export const INITIAL_AUTOCAD_TOOLS = organizeDrawCommands(ORIGINAL_AUTOCAD_TOOLS);
 

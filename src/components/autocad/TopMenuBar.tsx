@@ -126,8 +126,8 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
       items: [
         { label: 'Line', shortcut: 'L', action: () => onSelectTool('line', 'line-standard') },
         { label: 'Polyline (PLINE)', shortcut: 'PL', action: () => onSelectTool('pline', 'pline-standard') },
-        { label: 'Construction Line (XLINE)', shortcut: 'XL', action: () => onSelectTool('line', 'line-xline') },
-        { label: 'Ray', shortcut: 'RAY', action: () => onSelectTool('line', 'line-ray') },
+        { label: 'Construction Line (XLINE)', shortcut: 'XL', action: () => onSelectTool('xline', 'line-xline') },
+        { label: 'Ray', shortcut: 'RAY', action: () => onSelectTool('ray', 'line-ray') },
         { divider: true },
         { label: 'Circle (Center, Radius)', shortcut: 'C', action: () => onSelectTool('circle', 'circle-radius') },
         { label: 'Circle (Center, Diameter)', shortcut: 'C (D)', action: () => onSelectTool('circle', 'circle-diameter') },

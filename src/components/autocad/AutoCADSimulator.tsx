@@ -45,7 +45,10 @@ export const AutoCADSimulator: React.FC<AutoCADSimulatorProps> = ({
   }, [initialToolId, initialVariationId]);
 
   // Find active tool and variation
-  const currentTool = tools.find((t) => t.id === selectedToolId) || tools[0];
+  const selectedTool = tools.find((t) => t.id === selectedToolId);
+  const currentTool = selectedTool?.variations.some((v) => v.id === selectedVariationId)
+    ? selectedTool
+    : tools.find((t) => t.variations.some((v) => v.id === selectedVariationId)) || selectedTool || tools[0];
   const currentVariation =
     currentTool.variations.find((v) => v.id === selectedVariationId) ||
     currentTool.variations[0];
@@ -59,9 +62,12 @@ export const AutoCADSimulator: React.FC<AutoCADSimulatorProps> = ({
 
   // Handlers
   const handleSelectTool = (toolId: string, variationId?: string) => {
-    const targetTool = tools.find((t) => t.id === toolId);
+    const requestedTool = tools.find((t) => t.id === toolId);
+    const targetTool = variationId && !requestedTool?.variations.some((v) => v.id === variationId)
+      ? tools.find((t) => t.variations.some((v) => v.id === variationId)) || requestedTool
+      : requestedTool;
     if (!targetTool) return;
-    setSelectedToolId(toolId);
+    setSelectedToolId(targetTool.id);
     if (variationId) {
       setSelectedVariationId(variationId);
     } else {

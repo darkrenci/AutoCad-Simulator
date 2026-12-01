@@ -72,6 +72,9 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
   const drawingKind = currentVariation.id === 'circle-3p' ? 'circle3p' : currentVariation.id === 'arc-3point' ? 'arc3p' : currentVariation.id === 'line-ray' ? 'ray' : ['line-xline', 'draw-xline'].includes(currentVariation.id) ? 'xline' : currentVariation.id === 'circle-radius' ? 'circle' : currentVariation.id === 'circle-diameter' ? 'diameter' : currentVariation.id === 'circle-2p' ? 'circle2p' : currentVariation.id === 'ellipse-center' ? 'ellipse' : currentTool.id === 'rectangle' && currentVariation.id === 'rect-standard' ? 'rectangle' : (currentTool.id === 'line' && ['line-standard', 'line-pline'].includes(currentVariation.id)) || currentTool.id === 'pline' ? 'line' : 'unsupported';
 
   const canvasRef = useRef<HTMLDivElement>(null);
+  const dragStartRef = useRef<Point | null>(null);
+  const skipClickRef = useRef(false);
+  const [pointerInside, setPointerInside] = useState(false);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!canvasRef.current) return;
@@ -89,6 +92,7 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
 
   const handlePracticeClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (activeTab !== 'interactive') return;
+    if (skipClickRef.current) { skipClickRef.current = false; return; }
     const rect = e.currentTarget.getBoundingClientRect();
     const clickX = e.clientX - rect.left;
     const clickY = e.clientY - rect.top;
@@ -281,15 +285,41 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
         {activeTab === 'interactive' && (
           <div
             onClick={handlePracticeClick}
+            onMouseEnter={() => setPointerInside(true)}
+            onMouseLeave={() => { setPointerInside(false); dragStartRef.current = null; }}
+            onMouseDown={(e) => {
+              if (e.button !== 0 || modifyCommand || lineStart || pendingPoints.length || drawingKind === 'unsupported' || (e.target as HTMLElement).closest('button')) return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              dragStartRef.current = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+            }}
+            onMouseUp={(e) => {
+              const start = dragStartRef.current;
+              dragStartRef.current = null;
+              if (!start || modifyCommand || lineStart) return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              const end = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+              if (Math.hypot(end.x - start.x, end.y - start.y) < 5) return;
+              if (drawingKind === 'circle3p' || drawingKind === 'arc3p') {
+                setPendingPoints([start, end]);
+              } else if (drawingKind === 'line') {
+                setDrawnLines((items) => [...items, { id: `line-${Date.now()}-${Math.random()}`, start, end }]);
+                setLineStart(end);
+              } else if (drawingKind !== 'unsupported') {
+                setShapes((items) => [...items, { kind: drawingKind, start, end }]);
+              }
+              skipClickRef.current = true;
+            }}
             onMouseMove={(e) => {
               const rect = e.currentTarget.getBoundingClientRect();
-              setPracticeCurrentPos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+              const point = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+              setPracticeCurrentPos(point);
+              onCoordinateHover?.(Math.round(point.x * 100) / 100, Math.round((rect.height - point.y) * 100) / 100);
               e.stopPropagation();
             }}
             className="w-full h-full bg-cad-grid relative cursor-cad-crosshair p-6 flex flex-col justify-between"
           >
             {/* Guidance HUD Banner at top */}
-            <div className="bg-[#1a1b20]/95 border border-[#353945] rounded-xl p-4 max-w-xl mx-auto shadow-2xl backdrop-blur-xs space-y-2 select-none z-20">
+            <div onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()} className="bg-[#1a1b20]/95 border border-[#353945] rounded-xl p-4 max-w-xl mx-auto shadow-2xl backdrop-blur-xs space-y-2 select-none z-20">
               <div className="flex items-center justify-between">
                 <span className="font-mono text-xs font-bold text-[#38bdf8] uppercase">
                   SIMULATOR: {currentTool.name.toUpperCase()} – {currentVariation.name.toUpperCase()}
@@ -430,17 +460,39 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
                   onClick={(e) => selectObject(e, 'line', index)}
                 />
               ))}
-              {lineStart && (
-                <line
-                  x1={lineStart.x}
-                  y1={lineStart.y}
-                  x2={practiceCurrentPos.x}
-                  y2={practiceCurrentPos.y}
-                  stroke="#38bdf8"
-                  strokeWidth="2"
-                  strokeDasharray="6 4"
-                />
-              )}
+              {(() => {
+                const start = lineStart || dragStartRef.current;
+                const end = practiceCurrentPos;
+                if (!start || modifyCommand || drawingKind === 'unsupported') return null;
+                const dx = end.x - start.x, dy = end.y - start.y;
+                const distance = Math.hypot(dx, dy);
+                const style = { fill: 'none', stroke: '#e1e8f0', strokeWidth: 1.5 };
+                return <g>
+                  {drawingKind === 'circle' && <circle cx={start.x} cy={start.y} r={distance} {...style} />}
+                  {drawingKind === 'diameter' && <circle cx={start.x} cy={start.y} r={distance / 2} {...style} />}
+                  {drawingKind === 'circle2p' && <circle cx={(start.x + end.x) / 2} cy={(start.y + end.y) / 2} r={distance / 2} {...style} />}
+                  {drawingKind === 'ellipse' && <ellipse cx={start.x} cy={start.y} rx={Math.abs(dx)} ry={Math.abs(dy)} {...style} />}
+                  {drawingKind === 'rectangle' && <rect x={Math.min(start.x, end.x)} y={Math.min(start.y, end.y)} width={Math.abs(dx)} height={Math.abs(dy)} fill="#1d4e89" fillOpacity="0.35" stroke="#e1e8f0" strokeWidth="1.5" />}
+                  {['line', 'ray', 'xline'].includes(drawingKind) && <line x1={start.x} y1={start.y} x2={end.x} y2={end.y} {...style} />}
+                  <line x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke="#fbbf24" strokeWidth="1" strokeDasharray="6 5" />
+                  <rect x={start.x - 3} y={start.y - 3} width="6" height="6" fill="#1b1c20" stroke="#fff" />
+                </g>;
+              })()}
+              {pendingPoints.length === 2 && drawingKind === 'arc3p' && (() => {
+                const points: [Point, Point, Point] = [pendingPoints[0], pendingPoints[1], practiceCurrentPos];
+                const circle = circumcircle(...points);
+                if (!circle) return null;
+                const angle = (point: Point) => (Math.atan2(point.y - circle.center.y, point.x - circle.center.x) + Math.PI * 2) % (Math.PI * 2);
+                const start = angle(points[0]), middle = angle(points[1]), end = angle(points[2]);
+                const clockwiseSweep = (end - start + Math.PI * 2) % (Math.PI * 2);
+                const clockwise = (middle - start + Math.PI * 2) % (Math.PI * 2) <= clockwiseSweep;
+                const sweep = clockwise ? clockwiseSweep : Math.PI * 2 - clockwiseSweep;
+                return <path d={`M ${points[0].x} ${points[0].y} A ${circle.radius} ${circle.radius} 0 ${sweep > Math.PI ? 1 : 0} ${clockwise ? 1 : 0} ${points[2].x} ${points[2].y}`} fill="none" stroke="#e1e8f0" strokeWidth="1.5" />;
+              })()}
+              {pendingPoints.length === 2 && drawingKind === 'circle3p' && (() => {
+                const circle = circumcircle(pendingPoints[0], pendingPoints[1], practiceCurrentPos);
+                return circle && <circle cx={circle.center.x} cy={circle.center.y} r={circle.radius} fill="none" stroke="#e1e8f0" strokeWidth="1.5" />;
+              })()}
               {/* Practice Anchor / Center Point */}
               {practiceCenter && (
                 <g>
@@ -616,6 +668,27 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
                 </g>
               )}
             </svg>
+            {pointerInside && !modifyCommand && drawingKind !== 'unsupported' && (() => {
+              const start = lineStart || dragStartRef.current || pendingPoints[pendingPoints.length - 1];
+              const dx = start ? practiceCurrentPos.x - start.x : 0;
+              const dy = start ? practiceCurrentPos.y - start.y : 0;
+              const distance = Math.hypot(dx, dy);
+              const angle = (Math.atan2(-dy, dx) * 180 / Math.PI + 360) % 360;
+              const measurements = !start ? [`X ${practiceCurrentPos.x.toFixed(2)}`, `Y ${practiceCurrentPos.y.toFixed(2)}`]
+                : drawingKind === 'rectangle' ? [`Width ${Math.abs(dx).toFixed(2)}`, `Height ${Math.abs(dy).toFixed(2)}`]
+                : drawingKind === 'ellipse' ? [`X radius ${Math.abs(dx).toFixed(2)}`, `Y radius ${Math.abs(dy).toFixed(2)}`]
+                : drawingKind === 'circle' ? [`Radius ${distance.toFixed(2)}`]
+                : drawingKind === 'diameter' || drawingKind === 'circle2p' ? [`Diameter ${distance.toFixed(2)}`]
+                : [`Distance ${distance.toFixed(2)}`, `Angle ${angle.toFixed(1)}°`];
+              return <div className="absolute pointer-events-none z-10" style={{ left: practiceCurrentPos.x, top: practiceCurrentPos.y }}>
+                <div className="absolute -left-6 top-0 w-12 border-t border-white/80" />
+                <div className="absolute left-0 -top-6 h-12 border-l border-white/80" />
+                <div className="absolute -left-1 -top-1 w-2 h-2 border border-white bg-[#1b1c20]" />
+                <div className="absolute left-4 top-4 flex flex-wrap gap-1 whitespace-nowrap font-mono text-xs">
+                  {measurements.map((value) => <span key={value} className="border border-[#8793a2] bg-[#1d2733] px-1.5 py-1 text-white shadow">{value}</span>)}
+                </div>
+              </div>;
+            })()}
           </div>
         )}
 
