@@ -32,6 +32,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
   const [copied, setCopied] = useState(false);
   const [generalCollapsed, setGeneralCollapsed] = useState(false);
   const [geometryCollapsed, setGeometryCollapsed] = useState(false);
+  const [instructionsCollapsed, setInstructionsCollapsed] = useState(false);
 
   const isCompleted = currentUser?.completedTutorials.includes(variation.id) || false;
   const isBookmarked = currentUser?.bookmarkedTutorials.includes(variation.id) || false;
@@ -71,6 +72,23 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
           <h3 className="text-sm font-bold text-white">{tool.name}</h3>
           <p className="text-[11px] text-[#38bdf8] font-semibold">{variation.name}</p>
         </div>
+
+        <section className="space-y-1">
+          <button type="button" aria-expanded={!instructionsCollapsed} onClick={() => setInstructionsCollapsed(!instructionsCollapsed)} className="w-full flex items-center justify-between px-2 py-1.5 bg-[#252830] rounded text-left text-white font-semibold text-[11px]">
+            <span>Step-by-Step Instructions</span>
+            {instructionsCollapsed ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+          </button>
+          {!instructionsCollapsed && (
+            <ol className="p-2 space-y-2 bg-[#1b1c20] rounded border border-[#282b34]">
+              {variation.steps.some((step) => step.trim()) ? variation.steps.filter((step) => step.trim()).map((step, idx) => (
+                <li key={idx} className="flex items-start gap-2 text-xs text-[#d8dce6] leading-relaxed">
+                  <span className="shrink-0 w-5 h-5 rounded-full bg-[#007acc]/20 border border-[#007acc]/50 text-[#38bdf8] flex items-center justify-center text-[10px] font-bold">{idx + 1}</span>
+                  <span>{step.replace(/^\s*\d+[.)]\s*/, '')}</span>
+                </li>
+              )) : <li className="text-[#8c92a2] text-xs">No instructions added yet.</li>}
+            </ol>
+          )}
+        </section>
 
         {/* Section 1: Tool Specifications */}
         <div className="space-y-1">

@@ -65,10 +65,7 @@ export const AdminToolManager: React.FC<AdminToolManagerProps> = ({
   };
 
   const handleUpdateSteps = (stepsText: string) => {
-    const stepsArray = stepsText
-      .split('\n')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const stepsArray = stepsText.split('\n');
     handleUpdateVariation('steps', stepsArray);
   };
 
@@ -244,7 +241,7 @@ export const AdminToolManager: React.FC<AdminToolManagerProps> = ({
                 AutoCAD Curriculum & Tools Database Manager (Admin)
               </h2>
               <p className="text-xs text-[#8c92a2]">
-                Upload tutorial media and instruction images for every AutoCAD tool variation.
+                Manage tutorial videos and written instructions for every AutoCAD tool variation.
               </p>
             </div>
           </div>
@@ -501,43 +498,6 @@ export const AdminToolManager: React.FC<AdminToolManagerProps> = ({
                         ? `Uploaded locally: ${currentVar.videoFileName || 'tutorial video'}. Available in this browser only.`
                         : 'Uploads up to 500 MB are saved in this browser. Use a direct hosted URL when students need access on other devices.'}
                     </p>
-                  </div>
-
-                  <div className="rounded-lg border border-[#2e3441] bg-[#151619] p-3">
-                    <div className="flex items-center justify-between gap-3 mb-2">
-                      <label className="block text-xs text-[#cfd3dd] font-semibold">Instruction Image</label>
-                      {currentVar.instructionImageUrl && (
-                        <button onClick={() => handleUpdateVariation('instructionImageUrl', '')} className="text-[11px] text-red-300 hover:text-red-200">Remove image</button>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
-                      <div className="relative">
-                        <Image className="w-4 h-4 text-[#697082] absolute left-3 top-2.5" />
-                        <input
-                          type="url"
-                          value={currentVar.instructionImageUrl || ''}
-                          onChange={(e) => handleUpdateVariation('instructionImageUrl', e.target.value)}
-                          placeholder="Paste an image URL or upload a PNG/JPG"
-                          className="w-full bg-[#121316] border border-[#353945] rounded pl-9 pr-3 py-1.5 text-white font-mono"
-                        />
-                      </div>
-                      <label className="cursor-pointer px-3 py-1.5 bg-[#252a35] hover:bg-[#313846] border border-[#3b4050] rounded text-[#cfd3dd] flex items-center justify-center gap-1.5">
-                        <UploadCloud className="w-3.5 h-3.5 text-[#38bdf8]" />
-                        <span>Upload image</span>
-                        <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" onChange={(event) => handleMediaUpload(event, 'instructionImageUrl', 'image')} />
-                      </label>
-                    </div>
-                    <input
-                      type="text"
-                      value={currentVar.instructionImageAlt || ''}
-                      onChange={(e) => handleUpdateVariation('instructionImageAlt', e.target.value)}
-                      placeholder="Image description for students and screen readers"
-                      className="mt-2 w-full bg-[#121316] border border-[#353945] rounded px-3 py-1.5 text-white"
-                    />
-                    {currentVar.instructionImageUrl && (
-                      <img src={currentVar.instructionImageUrl} alt="Instruction preview" className="mt-3 h-32 max-w-full rounded border border-[#3a4050] object-contain bg-[#0f1013]" />
-                    )}
-                    <p className="mt-2 text-[10px] text-[#697082]">Use one annotated screenshot or diagram that explains the active variation.</p>
                   </div>
 
                   <div>

@@ -522,43 +522,6 @@ export const TutorialPlayer: React.FC<TutorialPlayerProps> = ({
               </div>
             </div>
 
-            {/* Step-by-Step Instructions */}
-            <div className="bg-[#1e2027] border border-[#2d313c] rounded-xl p-5 space-y-4">
-              <h2 className="text-sm font-bold text-white uppercase tracking-wider flex items-center space-x-2">
-                <Terminal className="w-4 h-4 text-[#52c41a]" />
-                <span>Step-by-Step Instructions</span>
-              </h2>
-
-              {variation.instructionImageUrl ? (
-                <figure className="pt-2 space-y-2">
-                  <div className="w-full max-w-md mx-auto overflow-hidden rounded-lg border border-[#38404d] bg-[#141518]">
-                    <img
-                      src={variation.instructionImageUrl}
-                      alt={variation.instructionImageAlt || `Instruction visual for ${variation.name}`}
-                      className="w-full h-auto block"
-                    />
-                  </div>
-                  <figcaption className="max-w-md mx-auto text-xs text-[#8c92a2]">
-                    Instruction visual for {variation.name}
-                  </figcaption>
-                </figure>
-              ) : (
-                <div className="space-y-3">
-                  {variation.steps.map((step, idx) => (
-                    <div
-                      key={idx}
-                      className="flex items-start space-x-3 p-3 bg-[#17181c] border border-[#2a2d36] rounded-lg text-xs"
-                    >
-                      <span className="w-5 h-5 rounded-full bg-[#007acc]/20 border border-[#007acc]/50 text-[#38bdf8] flex items-center justify-center font-bold shrink-0 text-[11px]">
-                        {idx + 1}
-                      </span>
-                      <span className="text-[#d8dce6] leading-relaxed pt-0.5">{step}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
             {/* Practical Architectural & Engineering Examples */}
             <div className="bg-[#1e2027] border border-[#2d313c] rounded-xl p-5 space-y-3">
               <h2 className="text-sm font-bold text-white uppercase tracking-wider flex items-center space-x-2">

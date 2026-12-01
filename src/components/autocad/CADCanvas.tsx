@@ -21,6 +21,21 @@ import {
 
 type Point = { x: number; y: number };
 
+function polarPoint(origin: Point | null | undefined, point: Point): { point: Point; angle: number | null } {
+  if (!origin) return { point, angle: null };
+  const dx = point.x - origin.x, dy = point.y - origin.y;
+  const distance = Math.hypot(dx, dy);
+  if (distance < 8) return { point, angle: null };
+  const angle = Math.atan2(dy, dx);
+  const nearest = Math.round(angle / (Math.PI / 2)) * (Math.PI / 2);
+  if (Math.abs(Math.atan2(Math.sin(angle - nearest), Math.cos(angle - nearest))) > 4 * Math.PI / 180) return { point, angle: null };
+  const horizontal = Math.abs(Math.cos(nearest)) > 0.5;
+  return {
+    point: horizontal ? { x: point.x, y: origin.y } : { x: origin.x, y: point.y },
+    angle: ((Math.round(-nearest * 180 / Math.PI) % 360) + 360) % 360,
+  };
+}
+
 function circumcircle(a: Point, b: Point, c: Point) {
   const d = 2 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y));
   if (Math.abs(d) < 0.001) return null;
@@ -75,6 +90,7 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
   const dragStartRef = useRef<Point | null>(null);
   const skipClickRef = useRef(false);
   const [pointerInside, setPointerInside] = useState(false);
+  const [polarAngle, setPolarAngle] = useState<number | null>(null);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!canvasRef.current) return;
@@ -94,8 +110,11 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
     if (activeTab !== 'interactive') return;
     if (skipClickRef.current) { skipClickRef.current = false; return; }
     const rect = e.currentTarget.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
-    const clickY = e.clientY - rect.top;
+    const rawPoint = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    const anchor = !modifyCommand ? lineStart || pendingPoints[pendingPoints.length - 1] : null;
+    const { point: clickedPoint } = polarPoint(anchor, rawPoint);
+    const clickX = clickedPoint.x;
+    const clickY = clickedPoint.y;
 
     if (modifyCommand) {
       if (!selectedObject || modifyCommand === 'erase') return;
@@ -183,7 +202,7 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
     setMoveBase(null);
   };
 
-  const finishLine = () => { setLineStart(null); setPendingPoints([]); setDrawingMessage(''); setSelectedObject(null); setMoveBase(null); };
+  const finishLine = () => { setLineStart(null); setPendingPoints([]); setDrawingMessage(''); setSelectedObject(null); setMoveBase(null); setPolarAngle(null); };
   const undoLastLine = () => {
     if (threePointShapes.length) setThreePointShapes((items) => items.slice(0, -1));
     else if (shapes.length) setShapes((items) => items.slice(0, -1));
@@ -197,6 +216,7 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
     setDrawingMessage('');
     setSelectedObject(null);
     setMoveBase(null);
+    setPolarAngle(null);
   }, [currentTool.id, currentVariation.id]);
 
   useEffect(() => {
@@ -286,7 +306,7 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
           <div
             onClick={handlePracticeClick}
             onMouseEnter={() => setPointerInside(true)}
-            onMouseLeave={() => { setPointerInside(false); dragStartRef.current = null; }}
+            onMouseLeave={() => { setPointerInside(false); dragStartRef.current = null; setPolarAngle(null); }}
             onMouseDown={(e) => {
               if (e.button !== 0 || modifyCommand || lineStart || pendingPoints.length || drawingKind === 'unsupported' || (e.target as HTMLElement).closest('button')) return;
               const rect = e.currentTarget.getBoundingClientRect();
@@ -297,7 +317,7 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
               dragStartRef.current = null;
               if (!start || modifyCommand || lineStart) return;
               const rect = e.currentTarget.getBoundingClientRect();
-              const end = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+              const end = polarPoint(start, { x: e.clientX - rect.left, y: e.clientY - rect.top }).point;
               if (Math.hypot(end.x - start.x, end.y - start.y) < 5) return;
               if (drawingKind === 'circle3p' || drawingKind === 'arc3p') {
                 setPendingPoints([start, end]);
@@ -311,7 +331,10 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
             }}
             onMouseMove={(e) => {
               const rect = e.currentTarget.getBoundingClientRect();
-              const point = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+              const rawPoint = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+              const anchor = !modifyCommand ? lineStart || dragStartRef.current || pendingPoints[pendingPoints.length - 1] : null;
+              const { point, angle } = polarPoint(anchor, rawPoint);
+              setPolarAngle(angle);
               setPracticeCurrentPos(point);
               onCoordinateHover?.(Math.round(point.x * 100) / 100, Math.round((rect.height - point.y) * 100) / 100);
               e.stopPropagation();
@@ -436,6 +459,33 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
                 return <path key={`three-${index}`} d={`M ${points[0].x} ${points[0].y} A ${circle.radius} ${circle.radius} 0 ${sweep > Math.PI ? 1 : 0} ${clockwise ? 1 : 0} ${points[2].x} ${points[2].y}`} fill="none" stroke={selectedObject?.group === 'three' && selectedObject.index === index ? '#fbbf24' : '#00ffff'} strokeWidth="2.5" style={{ pointerEvents: modifyCommand ? 'stroke' : 'none', cursor: 'pointer' }} onClick={(e) => selectObject(e, 'three', index)} />;
               })}
               {pendingPoints.map((point, index) => <circle key={`pending-${index}`} cx={point.x} cy={point.y} r="4" fill="#38bdf8" />)}
+              {polarAngle !== null && pointerInside && (() => {
+                const anchor = lineStart || dragStartRef.current || pendingPoints[pendingPoints.length - 1];
+                if (!anchor) return null;
+                const horizontal = polarAngle === 0 || polarAngle === 180;
+                return <g>
+                  <line x1={horizontal ? anchor.x - 10000 : anchor.x} y1={horizontal ? anchor.y : anchor.y - 10000} x2={horizontal ? anchor.x + 10000 : anchor.x} y2={horizontal ? anchor.y : anchor.y + 10000} stroke="#29e34d" strokeWidth="1" strokeDasharray="5 4" />
+                  <path d={`M ${practiceCurrentPos.x - 5} ${practiceCurrentPos.y - 5} l 10 10 M ${practiceCurrentPos.x + 5} ${practiceCurrentPos.y - 5} l -10 10`} stroke="#29e34d" strokeWidth="1.5" />
+                </g>;
+              })()}
+              {drawingKind === 'arc3p' && pendingPoints.length === 1 && pointerInside && (() => {
+                const start = pendingPoints[0];
+                const end = practiceCurrentPos;
+                const dx = end.x - start.x, dy = end.y - start.y;
+                const distance = Math.hypot(dx, dy);
+                if (distance < 1) return null;
+                const offset = 42;
+                const nx = -dy / distance * offset, ny = dx / distance * offset;
+                const angle = Math.atan2(dy, dx);
+                const radius = Math.min(115, Math.max(35, distance * 0.55));
+                const angleEnd = { x: start.x + radius * Math.cos(angle), y: start.y + radius * Math.sin(angle) };
+                return <g>
+                  <line x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke="#e6a700" strokeWidth="1.5" strokeDasharray="15 10" />
+                  <path d={`M ${start.x} ${start.y} L ${start.x + nx} ${start.y + ny} L ${end.x + nx} ${end.y + ny} L ${end.x} ${end.y}`} fill="none" stroke="#9ca3af" strokeWidth="1" strokeDasharray="2 3" />
+                  <line x1={start.x} y1={start.y} x2={start.x + radius} y2={start.y} stroke="#9ca3af" strokeWidth="1" strokeDasharray="2 3" />
+                  <path d={`M ${start.x + radius} ${start.y} A ${radius} ${radius} 0 ${Math.abs(angle) > Math.PI ? 1 : 0} ${angle >= 0 ? 1 : 0} ${angleEnd.x} ${angleEnd.y}`} fill="none" stroke="#9ca3af" strokeWidth="1" strokeDasharray="2 3" />
+                </g>;
+              })()}
               {shapes.map((shape, index) => {
                 const { start, end, kind } = shape;
                 const common = { fill: 'none', stroke: selectedObject?.group === 'shape' && selectedObject.index === index ? '#fbbf24' : '#00ffff', strokeWidth: 2.5, style: { pointerEvents: modifyCommand ? 'stroke' as const : 'none' as const, cursor: 'pointer' }, onClick: (e: React.MouseEvent<SVGElement>) => selectObject(e, 'shape', index) };
@@ -487,7 +537,19 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
                 const clockwiseSweep = (end - start + Math.PI * 2) % (Math.PI * 2);
                 const clockwise = (middle - start + Math.PI * 2) % (Math.PI * 2) <= clockwiseSweep;
                 const sweep = clockwise ? clockwiseSweep : Math.PI * 2 - clockwiseSweep;
-                return <path d={`M ${points[0].x} ${points[0].y} A ${circle.radius} ${circle.radius} 0 ${sweep > Math.PI ? 1 : 0} ${clockwise ? 1 : 0} ${points[2].x} ${points[2].y}`} fill="none" stroke="#e1e8f0" strokeWidth="1.5" />;
+                const dx = points[2].x - points[1].x, dy = points[2].y - points[1].y;
+                const length = Math.hypot(dx, dy);
+                const nx = length ? -dy / length * 38 : 0, ny = length ? dx / length * 38 : 0;
+                const guideRadius = Math.min(180, Math.max(45, length * 0.7));
+                const guideAngle = Math.atan2(dy, dx);
+                const guideEnd = { x: points[1].x + guideRadius * Math.cos(guideAngle), y: points[1].y + guideRadius * Math.sin(guideAngle) };
+                return <g>
+                  <path d={`M ${points[0].x} ${points[0].y} A ${circle.radius} ${circle.radius} 0 ${sweep > Math.PI ? 1 : 0} ${clockwise ? 1 : 0} ${points[2].x} ${points[2].y}`} fill="none" stroke="#e1e8f0" strokeWidth="1.5" />
+                  <line x1={points[1].x} y1={points[1].y} x2={points[2].x} y2={points[2].y} stroke="#e6a700" strokeWidth="1.5" strokeDasharray="15 10" />
+                  <path d={`M ${points[1].x} ${points[1].y} L ${points[1].x + nx} ${points[1].y + ny} L ${points[2].x + nx} ${points[2].y + ny} L ${points[2].x} ${points[2].y}`} fill="none" stroke="#9ca3af" strokeWidth="1" strokeDasharray="2 3" />
+                  <line x1={points[1].x} y1={points[1].y} x2={points[1].x + guideRadius} y2={points[1].y} stroke="#9ca3af" strokeWidth="1" strokeDasharray="2 3" />
+                  <path d={`M ${points[1].x + guideRadius} ${points[1].y} A ${guideRadius} ${guideRadius} 0 0 ${guideAngle >= 0 ? 1 : 0} ${guideEnd.x} ${guideEnd.y}`} fill="none" stroke="#9ca3af" strokeWidth="1" strokeDasharray="2 3" />
+                </g>;
               })()}
               {pendingPoints.length === 2 && drawingKind === 'circle3p' && (() => {
                 const circle = circumcircle(pendingPoints[0], pendingPoints[1], practiceCurrentPos);
@@ -680,13 +742,25 @@ export const CADCanvas: React.FC<CADCanvasProps> = ({
                 : drawingKind === 'circle' ? [`Radius ${distance.toFixed(2)}`]
                 : drawingKind === 'diameter' || drawingKind === 'circle2p' ? [`Diameter ${distance.toFixed(2)}`]
                 : [`Distance ${distance.toFixed(2)}`, `Angle ${angle.toFixed(1)}°`];
+              const isArcGuide = drawingKind === 'arc3p' && pendingPoints.length > 0;
               return <div className="absolute pointer-events-none z-10" style={{ left: practiceCurrentPos.x, top: practiceCurrentPos.y }}>
                 <div className="absolute -left-6 top-0 w-12 border-t border-white/80" />
                 <div className="absolute left-0 -top-6 h-12 border-l border-white/80" />
                 <div className="absolute -left-1 -top-1 w-2 h-2 border border-white bg-[#1b1c20]" />
-                <div className="absolute left-4 top-4 flex flex-wrap gap-1 whitespace-nowrap font-mono text-xs">
+                {polarAngle !== null && <div className="absolute left-4 -top-8 whitespace-nowrap bg-[#c8c8c8] border border-black px-2 py-0.5 text-xs text-black shadow">Polar: {distance.toFixed(2)} &lt; {polarAngle}°</div>}
+                {isArcGuide ? <>
+                  <div className="absolute whitespace-nowrap bg-[#c8c8c8] border border-black px-1.5 py-0.5 text-xs text-black shadow" style={{ left: -Math.max(30, Math.abs(dx) / 2), top: -Math.max(25, Math.abs(dy) / 2) }}>
+                    {Math.min(angle, 360 - angle).toFixed(0)}°
+                  </div>
+                  <div className="absolute whitespace-nowrap bg-white border border-black px-1 text-xs text-black shadow" style={{ left: -dx / 2 - 18, top: -dy / 2 + 18 }}>
+                    <span className="bg-[#0078d7] text-white">{distance.toFixed(4)}</span>
+                  </div>
+                  <div className="absolute left-4 top-4 whitespace-nowrap bg-[#c8c8c8] border border-black px-2 py-1 text-xs text-black shadow">
+                    {pendingPoints.length === 1 ? 'Specify second point of arc' : 'Specify end point of arc'}
+                  </div>
+                </> : <div className="absolute left-4 top-4 flex flex-wrap gap-1 whitespace-nowrap font-mono text-xs">
                   {measurements.map((value) => <span key={value} className="border border-[#8793a2] bg-[#1d2733] px-1.5 py-1 text-white shadow">{value}</span>)}
-                </div>
+                </div>}
               </div>;
             })()}
           </div>
