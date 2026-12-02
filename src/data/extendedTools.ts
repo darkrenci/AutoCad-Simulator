@@ -149,6 +149,28 @@ export const EXTENDED_AUTOCAD_TOOLS: AutoCADTool[] = [
     relatedTools: ['line', 'pline', 'circle'],
     variations: [
       {
+        id: 'draw-divide', name: 'Divide', code: 'DIV', description: 'Places evenly spaced points along a line.', purpose: 'Mark equal subdivisions on a line.', steps: ['Draw a line.', 'Choose Divide and select the number of segments.', 'Click the line to place the division points.'], practicalExample: 'Mark equal spacing along a wall.', commandSyntax: 'Command: DIVIDE > Select line > Number of segments:', commandAlias: 'DIV',
+      },
+      {
+        id: 'draw-wipeout', name: 'Wipeout', code: 'WIPEOUT', description: 'Masks objects inside a rectangular area.', purpose: 'Hide drawing geometry behind an annotation.', steps: ['Choose Wipeout.', 'Click the first corner.', 'Click the opposite corner.'], practicalExample: 'Mask geometry under a drawing note.', commandSyntax: 'Command: WIPEOUT > Specify first corner > opposite corner:', commandAlias: 'WIPEOUT',
+      },
+      {
+        id: 'draw-point', name: 'Multiple Points', code: 'POINT',
+        description: 'Places point markers at selected locations.',
+        purpose: 'Mark reference locations in a drawing.',
+        steps: ['Choose Multiple Points.', 'Click each location to place a point.', 'Press Esc when finished.'],
+        practicalExample: 'Mark survey locations or reference points.',
+        commandSyntax: 'Command: POINT > Specify a point:', commandAlias: 'POINT',
+      },
+      {
+        id: 'draw-donut', name: 'Donut', code: 'DONUT',
+        description: 'Creates a filled ring with an inside and outside radius.',
+        purpose: 'Draw filled rings and circular markers.',
+        steps: ['Choose Donut.', 'Click the center.', 'Click to set the inside radius.', 'Click to set the outside radius.'],
+        practicalExample: 'Draw a filled ring to mark a column or hole.',
+        commandSyntax: 'Command: DONUT > Specify center > inside radius > outside radius:', commandAlias: 'DO',
+      },
+      {
         id: 'draw-spline',
         name: 'Spline (Fit Points)',
         code: 'SPL',

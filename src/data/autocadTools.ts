@@ -1,4 +1,4 @@
-import { AutoCADTool } from '../types/cad';
+import { AutoCADTool, AutoCADVariation } from '../types/cad';
 import { EXTENDED_AUTOCAD_TOOLS } from './extendedTools';
 
 const ORIGINAL_AUTOCAD_TOOLS: AutoCADTool[] = [
@@ -1324,6 +1324,24 @@ const ORIGINAL_AUTOCAD_TOOLS: AutoCADTool[] = [
   ...EXTENDED_AUTOCAD_TOOLS,
 ];
 
+const EXTRA_ARC_METHODS: AutoCADVariation[] = [
+  { id: 'arc-scl', name: 'Start, Center, Length', code: 'SCL', description: 'Creates an arc using its start, center, and chord length.', purpose: 'Draw an arc with a known chord length.', steps: ['Choose Start, Center, Length.', 'Specify the start point and center.', 'Enter the chord length.'], practicalExample: 'Drawing a curved feature with a known chord.', commandSyntax: 'ARC > Start > Center > Length', commandAlias: 'A [SCL]' },
+  { id: 'arc-sea', name: 'Start, End, Angle', code: 'SEA', description: 'Creates an arc from its endpoints and included angle.', purpose: 'Define an arc using its span and sweep.', steps: ['Choose Start, End, Angle.', 'Specify the start and end points.', 'Enter the included angle.'], practicalExample: 'Drafting an arc with a prescribed angular sweep.', commandSyntax: 'ARC > Start > End > Angle', commandAlias: 'A [SEA]' },
+  { id: 'arc-sed', name: 'Start, End, Direction', code: 'SED', description: 'Creates an arc from its endpoints and a starting tangent direction.', purpose: 'Draw an arc tangent to a specified direction.', steps: ['Choose Start, End, Direction.', 'Specify the start and end points.', 'Specify the starting tangent direction.'], practicalExample: 'Creating a smooth transition from a straight line.', commandSyntax: 'ARC > Start > End > Direction', commandAlias: 'A [SED]' },
+  { id: 'arc-csa', name: 'Center, Start, Angle', code: 'CSA', description: 'Creates an arc from its center, start, and included angle.', purpose: 'Draw an arc with a known center and sweep.', steps: ['Choose Center, Start, Angle.', 'Specify the center and start point.', 'Enter the included angle.'], practicalExample: 'Drawing a circular sector around a known center.', commandSyntax: 'ARC > Center > Start > Angle', commandAlias: 'A [CSA]' },
+  { id: 'arc-csl', name: 'Center, Start, Length', code: 'CSL', description: 'Creates an arc from its center, start, and chord length.', purpose: 'Draw an arc with a known center and chord.', steps: ['Choose Center, Start, Length.', 'Specify the center and start point.', 'Enter the chord length.'], practicalExample: 'Drafting a curved element with a measured chord.', commandSyntax: 'ARC > Center > Start > Length', commandAlias: 'A [CSL]' },
+  { id: 'arc-continue', name: 'Continue', code: 'CONT', description: 'Continues an arc tangent to the previous drawing object.', purpose: 'Create a tangent continuation from existing geometry.', steps: ['Draw a line or arc.', 'Choose Continue.', 'Specify the endpoint of the continuing arc.'], practicalExample: 'Continuing a smooth curve from an existing segment.', commandSyntax: 'ARC > Continue > Specify endpoint', commandAlias: 'A [CONT]' },
+];
+
+const BOUNDARY_METHOD: AutoCADVariation = {
+  id: 'hatch-boundary', name: 'Boundary', code: 'BO',
+  description: 'Creates a boundary from an enclosed area.',
+  purpose: 'Create a closed boundary for hatching, measurement, or editing.',
+  steps: ['Choose Boundary from the Draw panel.', 'Set the boundary options.', 'Pick a point inside an enclosed area.', 'Confirm to create the boundary.'],
+  practicalExample: 'Creating a closed outline of a room for area measurement.',
+  commandSyntax: 'Command: BOUNDARY > Pick internal point', commandAlias: 'BO',
+};
+
 // Older curriculum databases grouped these independent Draw commands under Line.
 // Move the existing variation objects so admin-uploaded media and progress IDs survive.
 export function organizeDrawCommands(tools: AutoCADTool[]): AutoCADTool[] {
@@ -1337,13 +1355,22 @@ export function organizeDrawCommands(tools: AutoCADTool[]): AutoCADTool[] {
   ];
   const moved = new Set([...assignments.map((item) => item.variationId), 'line-pline']);
   const result = tools.map((tool) => {
+    if (tool.id === 'arc') return { ...tool, variations: [...tool.variations, ...EXTRA_ARC_METHODS.filter((method) => !tool.variations.some((variation) => variation.id === method.id))] };
+    if (tool.id === 'hatch' && !tool.variations.some((variation) => variation.id === BOUNDARY_METHOD.id)) return { ...tool, variations: [...tool.variations, BOUNDARY_METHOD] };
     if (tool.id === 'line') return { ...tool, variations: tool.variations.filter((variation) => !moved.has(variation.id)) };
     if (tool.id === 'pline') {
       const legacy = line.variations.find((variation) => variation.id === 'line-pline');
       return legacy && !tool.variations.some((variation) => variation.id === legacy.id)
         ? { ...tool, variations: [...tool.variations, legacy] } : tool;
     }
-    if (tool.id === 'draw-more') return { ...tool, variations: tool.variations.filter((variation) => variation.id !== 'draw-xline') };
+    if (tool.id === 'draw-more') {
+      const defaults = ORIGINAL_AUTOCAD_TOOLS.find((item) => item.id === 'draw-more');
+      const variations = tool.variations.filter((variation) => variation.id !== 'draw-xline');
+      for (const variation of defaults?.variations || []) {
+        if (['draw-point', 'draw-donut', 'draw-divide', 'draw-wipeout'].includes(variation.id) && !variations.some((item) => item.id === variation.id)) variations.push(variation);
+      }
+      return { ...tool, variations };
+    }
     return tool;
   });
   for (const assignment of assignments) {

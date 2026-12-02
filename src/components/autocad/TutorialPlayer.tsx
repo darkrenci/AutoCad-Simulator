@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { AutoCADTool, AutoCADVariation } from '../../types/cad';
 import { useAuth } from '../../context/AuthContext';
 import { getTutorialVideo } from '../../utils/mediaStorage';
+import { getBuiltInVideo } from '../../data/builtInVideos';
 import {
   Play,
   Pause,
@@ -54,7 +55,7 @@ export const TutorialPlayer: React.FC<TutorialPlayerProps> = ({
   const [simStep, setSimStep] = useState(0);
   const [useAnimatedSim, setUseAnimatedSim] = useState(!variation.videoUrl);
   const [uploadedVideoUrl, setUploadedVideoUrl] = useState<string | null>(null);
-  const activeVideoUrl = uploadedVideoUrl || variation.videoUrl;
+  const activeVideoUrl = getBuiltInVideo(variation.id) || uploadedVideoUrl || variation.videoUrl;
 
   const isCompleted = currentUser?.completedTutorials.includes(variation.id) || false;
   const isBookmarked = currentUser?.bookmarkedTutorials.includes(variation.id) || false;

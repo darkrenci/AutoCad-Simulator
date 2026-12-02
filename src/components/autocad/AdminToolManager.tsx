@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AutoCADTool, AutoCADVariation, ToolCategory } from '../../types/cad';
 import { deleteTutorialVideo, saveTutorialVideo } from '../../utils/mediaStorage';
+import { getBuiltInVideo } from '../../data/builtInVideos';
 import {
   Database,
   Plus,
@@ -474,9 +475,17 @@ export const AdminToolManager: React.FC<AdminToolManagerProps> = ({
 
                   <div>
                     <label className="block text-xs text-[#8c92a2] mb-1">
-                      Tutorial Video (upload or direct URL):
+                      Built-in Tutorial Video:
                     </label>
-                    <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
+                    <div className="rounded border border-[#353945] bg-[#121316] p-3 text-[#cfd3dd] space-y-2">
+                      <p>{getBuiltInVideo(currentVar.id) ? 'Built-in video is included in this build.' : 'No built-in video has been added for this variation yet.'}</p>
+                      <p>Put your MP4 file in the project as:</p>
+                      <code className="block break-all text-[#38bdf8]">src/assets/tutorials/{currentVar.id}.mp4</code>
+                      <p>WebM and Ogg files also work. Rebuild and deploy the project to share the video with everyone. The browser cannot write directly to the project or GitHub.</p>
+                      <p>Videos over 100 MB require Git LFS for GitHub; your deployment must download the LFS file before building.</p>
+                    </div>
+                    <label className="block text-xs text-[#8c92a2] mt-3 mb-1">Optional browser-only fallback URL:</label>
+                    <div className="grid grid-cols-1 gap-2">
                       <div className="relative">
                         <Video className="w-4 h-4 text-[#697082] absolute left-3 top-2.5" />
                         <input
@@ -487,16 +496,11 @@ export const AdminToolManager: React.FC<AdminToolManagerProps> = ({
                           className="w-full bg-[#121316] border border-[#353945] rounded pl-9 pr-3 py-1.5 text-white font-mono"
                         />
                       </div>
-                      <label className="cursor-pointer px-3 py-1.5 bg-[#252a35] hover:bg-[#313846] border border-[#3b4050] rounded text-[#cfd3dd] flex items-center justify-center gap-1.5">
-                        <UploadCloud className="w-3.5 h-3.5 text-[#38bdf8]" />
-                        <span>Upload video</span>
-                        <input type="file" accept="video/mp4,video/webm,video/ogg" className="sr-only" onChange={(event) => handleMediaUpload(event, 'videoUrl', 'video')} />
-                      </label>
                     </div>
                     <p className="mt-1 text-[10px] text-[#697082]">
                       {currentVar.videoStorageKey
-                        ? `Uploaded locally: ${currentVar.videoFileName || 'tutorial video'}. Available in this browser only.`
-                        : 'Uploads up to 500 MB are saved in this browser. Use a direct hosted URL when students need access on other devices.'}
+                        ? `An older browser-only upload is still saved: ${currentVar.videoFileName || 'tutorial video'}. It is not included in the project.`
+                        : 'This fallback is saved only in this browser; a built-in project video takes priority.'}
                     </p>
                   </div>
 

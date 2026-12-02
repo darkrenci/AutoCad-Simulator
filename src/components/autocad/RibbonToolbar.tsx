@@ -8,6 +8,15 @@ import {
   Minimize2,
   Sparkles,
   Check,
+  Spline,
+  MoveUpRight,
+  ArrowUpRight,
+  CircleDot,
+  Ellipsis,
+  Orbit,
+  Disc,
+  Cloud,
+  SquareDashed,
 } from 'lucide-react';
 import { QuickCalcModal } from './QuickCalcModal';
 import { LayerManagerModal } from './LayerManagerModal';
@@ -235,7 +244,7 @@ export const RibbonToolbar: React.FC<RibbonToolbarProps> = ({
           code: 'SCL',
           iconPath: '/assets/autocad_icons/Icons/DRAW PANEL/ARC/START, CENTER, LENGHT.png',
           toolId: 'arc',
-          variationId: 'arc-3point',
+          variationId: 'arc-scl',
           description: 'Arc defined by start point, center, and chord length.',
         },
         {
@@ -244,8 +253,17 @@ export const RibbonToolbar: React.FC<RibbonToolbarProps> = ({
           code: 'SEA',
           iconPath: '/assets/autocad_icons/Icons/DRAW PANEL/ARC/START, END, ANGLE.png',
           toolId: 'arc',
-          variationId: 'arc-3point',
+          variationId: 'arc-sea',
           description: 'Arc defined by start point, end point, and angle.',
+        },
+        {
+          id: 'arc-ser',
+          name: 'Start, End, Radius',
+          code: 'SER',
+          iconPath: '/assets/autocad_icons/Icons/DRAW PANEL/ARC/START, END, DIRECTION AND RADIUS.png',
+          toolId: 'arc',
+          variationId: 'arc-ser',
+          description: 'Creates an arc from two endpoints and a radius.',
         },
         {
           id: 'arc-sed',
@@ -253,7 +271,7 @@ export const RibbonToolbar: React.FC<RibbonToolbarProps> = ({
           code: 'SED',
           iconPath: '/assets/autocad_icons/Icons/DRAW PANEL/ARC/START, END, DIRECTION AND RADIUS.png',
           toolId: 'arc',
-          variationId: 'arc-3point',
+          variationId: 'arc-sed',
           description: 'Arc defined by start, end, and tangent direction.',
         },
         {
@@ -271,7 +289,7 @@ export const RibbonToolbar: React.FC<RibbonToolbarProps> = ({
           code: 'CSA',
           iconPath: '/assets/autocad_icons/Icons/DRAW PANEL/ARC/CENTER, START, ANGLE.png',
           toolId: 'arc',
-          variationId: 'arc-3point',
+          variationId: 'arc-csa',
           description: 'Arc defined by center, start, and included angle.',
         },
         {
@@ -280,7 +298,7 @@ export const RibbonToolbar: React.FC<RibbonToolbarProps> = ({
           code: 'CSL',
           iconPath: '/assets/autocad_icons/Icons/DRAW PANEL/ARC/CENTER, START, LENGHT.png',
           toolId: 'arc',
-          variationId: 'arc-3point',
+          variationId: 'arc-csl',
           description: 'Arc defined by center, start, and chord length.',
         },
         {
@@ -289,7 +307,7 @@ export const RibbonToolbar: React.FC<RibbonToolbarProps> = ({
           code: 'CONT',
           iconPath: '/assets/autocad_icons/Icons/DRAW PANEL/ARC/CONTINUE.png',
           toolId: 'arc',
-          variationId: 'arc-3point',
+          variationId: 'arc-continue',
           description: 'Continues an arc tangent to the last drawn segment.',
         },
       ],
@@ -376,7 +394,7 @@ export const RibbonToolbar: React.FC<RibbonToolbarProps> = ({
           code: 'BO',
           iconPath: '/assets/autocad_icons/Icons/DRAW PANEL/HATCH/BOUNDARY.png',
           toolId: 'hatch',
-          variationId: 'hatch-pattern',
+          variationId: 'hatch-boundary',
           description: 'Creates a polyline region from an enclosed area.',
         },
       ],
@@ -819,12 +837,12 @@ export const RibbonToolbar: React.FC<RibbonToolbarProps> = ({
         { id: 'dp-spline', name: 'Spline (Fit Points)', code: 'SPL', toolId: 'draw-more', variationId: 'draw-spline', description: 'Creates smooth curve through fit points.' },
         { id: 'dp-xline', name: 'Construction Line (XLine)', code: 'XL', toolId: 'xline', variationId: 'line-xline', description: 'Creates infinite projection lines.' },
         { id: 'dp-ray', name: 'Ray', code: 'RAY', toolId: 'ray', variationId: 'line-ray', description: 'Semi-infinite line starting from point.' },
-        { id: 'dp-point', name: 'Multiple Points', code: 'POINT', toolId: 'draw-more', description: 'Creates coordinate point entities.' },
-        { id: 'dp-divide', name: 'Divide', code: 'DIV', toolId: 'draw-more', description: 'Places points evenly along entity length.' },
+        { id: 'dp-point', name: 'Multiple Points', code: 'POINT', toolId: 'draw-more', variationId: 'draw-point', description: 'Creates coordinate point entities.' },
+        { id: 'dp-divide', name: 'Divide', code: 'DIV', toolId: 'draw-more', variationId: 'draw-divide', description: 'Places points evenly along entity length.' },
         { id: 'dp-helix', name: 'Helix', code: 'HELIX', toolId: 'draw-more', description: 'Creates 2D/3D spiral spring or ramp.' },
-        { id: 'dp-donut', name: 'Donut', code: 'DO', toolId: 'draw-more', description: 'Filled ring or solid circle.' },
+        { id: 'dp-donut', name: 'Donut', code: 'DO', toolId: 'draw-more', variationId: 'draw-donut', description: 'Filled ring or solid circle.' },
         { id: 'dp-revcloud', name: 'Revision Cloud', code: 'REVCLOUD', toolId: 'draw-more', variationId: 'draw-revcloud', description: 'Markup cloud bubbles for drawing revisions.' },
-        { id: 'dp-wipeout', name: 'Wipeout', code: 'WIPEOUT', toolId: 'draw-more', description: 'Masks background geometry with white blanking.' },
+        { id: 'dp-wipeout', name: 'Wipeout', code: 'WIPEOUT', toolId: 'draw-more', variationId: 'draw-wipeout', description: 'Masks background geometry.' },
       ],
     },
     modifypanel: {
@@ -2008,7 +2026,7 @@ export const RibbonToolbar: React.FC<RibbonToolbarProps> = ({
     const rect = el.getBoundingClientRect();
     const wrapRect = ribbonWrapperRef.current?.getBoundingClientRect();
     if (wrapRect) {
-      const menuWidth = dropdownId === 'layers_quick' ? 260 : 330;
+      const menuWidth = dropdownId === 'layers_quick' ? 260 : dropdownId === 'drawpanel' ? 278 : 330;
       const clampedLeft = Math.min(
         Math.max(8, rect.left - wrapRect.left),
         Math.max(8, wrapRect.width - menuWidth - 8)
@@ -2207,8 +2225,33 @@ export const RibbonToolbar: React.FC<RibbonToolbarProps> = ({
           data-testid={`ribbon-dropdown-${openDropdown}`}
           onClick={(e) => e.stopPropagation()}
           style={{ left: `${dropdownPos.left}px`, top: `${dropdownPos.top}px` }}
-          className="absolute min-w-[280px] max-w-[340px] bg-[#212329] border border-[#3b4050] rounded-md shadow-2xl z-50 py-1.5 text-xs text-left animate-fadeIn max-h-[460px] overflow-y-auto"
+          className={openDropdown === 'drawpanel'
+            ? 'absolute w-[278px] bg-[#354051] border border-[#4b596b] shadow-2xl z-50 p-2 text-xs text-left animate-fadeIn'
+            : 'absolute min-w-[280px] max-w-[340px] bg-[#212329] border border-[#3b4050] rounded-md shadow-2xl z-50 py-1.5 text-xs text-left animate-fadeIn max-h-[460px] overflow-y-auto'}
         >
+          {openDropdown === 'drawpanel' ? (
+            <div className="grid grid-cols-6 gap-1" role="group" aria-label="Draw tools">
+              {DROPDOWN_MENUS.drawpanel.items.map((item) => {
+                const icons = [Spline, MoveUpRight, ArrowUpRight, CircleDot, Ellipsis, Orbit, Disc, Cloud, SquareDashed];
+                const Icon = icons[DROPDOWN_MENUS.drawpanel.items.indexOf(item)];
+                const available = !!item.variationId;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleToolClick(item.toolId, item.variationId)}
+                    disabled={!available}
+                    aria-label={item.name}
+                    title={available ? `${item.name} (${item.code}) — ${item.description}` : `${item.name} is not available yet`}
+                    className="w-9 h-9 flex items-center justify-center rounded-sm text-[#cbd8e8] hover:bg-[#4b627d] hover:text-white focus-visible:outline-2 focus-visible:outline-[#52bdf3] disabled:opacity-35 disabled:cursor-not-allowed"
+                  >
+                    <Icon className="w-5 h-5" strokeWidth={1.5} />
+                  </button>
+                );
+              })}
+              <div className="col-span-6 border-t border-[#566274] pt-1 text-center text-[11px] text-[#d4dce7]">Draw</div>
+            </div>
+          ) : <>
           <div className="px-3 py-1.5 text-[10px] uppercase font-bold text-[#8c92a2] border-b border-[#2d303a] flex items-center justify-between">
             <span>{DROPDOWN_MENUS[openDropdown].title}</span>
             <span className="text-[9px] font-mono text-[#38bdf8]">AutoCAD 2026</span>
@@ -2255,6 +2298,7 @@ export const RibbonToolbar: React.FC<RibbonToolbarProps> = ({
               </button>
             ))}
           </div>
+          </>}
         </div>
       )}
 
