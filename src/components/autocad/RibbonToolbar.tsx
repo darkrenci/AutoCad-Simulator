@@ -1958,7 +1958,7 @@ export const RibbonToolbar: React.FC<RibbonToolbarProps> = ({
       id: 'view-btn',
       toolId: 'view',
       defaultVariationId: 'view-named',
-      name: 'Base & Named Views',
+      name: 'How to Plot',
       alias: 'VIEWBASE',
       desc: 'Creates base drawing views and manages named camera views.',
       leftPct: (1822 / 1917) * 100,
@@ -2174,6 +2174,15 @@ export const RibbonToolbar: React.FC<RibbonToolbarProps> = ({
                   height: `${hotspot.heightPct}%`,
                 }}
               >
+                {hotspot.id === 'view-btn' && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-[56%] flex h-[23%] items-center justify-center whitespace-nowrap bg-[#3b4453] text-white"
+                    style={{ containerType: 'inline-size' }}
+                  >
+                    <span style={{ fontSize: '17cqw' }}>{hotspot.name}</span>
+                  </span>
+                )}
                 {/* Active Tool Glowing Indicator Tag */}
                 {isToolSelected && (
                   <div className="pointer-events-none absolute -top-1.5 right-0.5 w-2.5 h-2.5 rounded-full bg-[#00ffff] shadow-xs shadow-cyan-400 ring-1 ring-white" />
