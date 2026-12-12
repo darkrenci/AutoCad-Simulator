@@ -43,6 +43,18 @@ const videoAliases: Record<string, string> = {
   'hatch-boundary': 'DRAW PANEL_HATCH TOOL_BOUNDARY',
   'rect-standard': 'DRAW PANEL_RECTANGLE TOOL',
   'rect-polygon': 'DRAW PANEL_POLYGON TOOL',
+  'dim-linear': 'ANNOTATION PANEL_DIMENSION_LINEAR',
+  'dimlinear-standard': 'ANNOTATION PANEL_DIMENSION_LINEAR',
+  'dim-aligned': 'ANNOTATION PANEL_DIMENSION_ALIGNED',
+  'dimaligned-standard': 'ANNOTATION PANEL_DIMENSION_ALIGNED',
+  'dim-angular': 'ANNOTATION PANEL_DIMENSION_ANGULAR',
+  'dimangular-standard': 'ANNOTATION PANEL_DIMENSION_ANGULAR',
+  'dim-radius': 'ANNOTATION PANEL_DIMENSION_RADIUS',
+  'dimradius-standard': 'ANNOTATION PANEL_DIMENSION_RADIUS',
+  'dim-arclength': 'ANNOTATION PANEL_DIMENSION_ARC LENGTH',
+  'dim-diameter': 'ANNOTATION PANEL_DIMENSION_DIAMETER',
+  'dim-ordinate': 'ANNOTATION PANEL_DIMENSION_ORDINATE',
+  'dim-jogged': 'ANNOTATION PANEL_DIMENSION_JOGGED',
 };
 
 export function getBuiltInVideo(variationId: string): string | undefined {

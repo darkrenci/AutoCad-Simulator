@@ -1342,6 +1342,13 @@ const BOUNDARY_METHOD: AutoCADVariation = {
   commandSyntax: 'Command: BOUNDARY > Pick internal point', commandAlias: 'BO',
 };
 
+const EXTRA_DIMENSION_METHODS: AutoCADVariation[] = [
+  { id: 'dim-arclength', name: 'Arc Length', code: 'DAR', description: 'Measures the length along an arc.', purpose: 'Annotate the length of a curved arc.', steps: ['Choose Arc Length.', 'Select an arc.', 'Place the dimension.'], practicalExample: 'Annotating a curved wall length.', commandSyntax: 'DIMARC > Select arc > Place dimension', commandAlias: 'DAR' },
+  { id: 'dim-diameter', name: 'Diameter', code: 'DDI', description: 'Measures the diameter of a circle or arc.', purpose: 'Annotate circular features with their diameter.', steps: ['Choose Diameter.', 'Select a circle or arc.', 'Place the dimension.'], practicalExample: 'Dimensioning a circular opening.', commandSyntax: 'DIMDIAMETER > Select circle or arc > Place dimension', commandAlias: 'DDI' },
+  { id: 'dim-ordinate', name: 'Ordinate', code: 'DOR', description: 'Measures an X or Y coordinate from an origin.', purpose: 'Annotate the location of a feature relative to a datum.', steps: ['Choose Ordinate.', 'Select a feature point.', 'Place the ordinate leader.'], practicalExample: 'Locating holes from a common datum.', commandSyntax: 'DIMORDINATE > Select feature point > Place leader', commandAlias: 'DOR' },
+  { id: 'dim-jogged', name: 'Jogged', code: 'DJO', description: 'Creates a radial dimension with a jog.', purpose: 'Dimension a large radius when its center is distant.', steps: ['Choose Jogged.', 'Select an arc or circle.', 'Specify the center position and place the jog.'], practicalExample: 'Annotating a large-radius curved wall.', commandSyntax: 'DIMJOGGED > Select arc or circle > Place jog', commandAlias: 'DJO' },
+];
+
 // Older curriculum databases grouped these independent Draw commands under Line.
 // Move the existing variation objects so admin-uploaded media and progress IDs survive.
 export function organizeDrawCommands(tools: AutoCADTool[]): AutoCADTool[] {
@@ -1356,6 +1363,7 @@ export function organizeDrawCommands(tools: AutoCADTool[]): AutoCADTool[] {
   const moved = new Set([...assignments.map((item) => item.variationId), 'line-pline']);
   const result = tools.map((tool) => {
     if (tool.id === 'arc') return { ...tool, variations: [...tool.variations, ...EXTRA_ARC_METHODS.filter((method) => !tool.variations.some((variation) => variation.id === method.id))] };
+    if (tool.id === 'dimension') return { ...tool, variations: [...tool.variations, ...EXTRA_DIMENSION_METHODS.filter((method) => !tool.variations.some((variation) => variation.id === method.id))] };
     if (tool.id === 'hatch' && !tool.variations.some((variation) => variation.id === BOUNDARY_METHOD.id)) return { ...tool, variations: [...tool.variations, BOUNDARY_METHOD] };
     if (tool.id === 'line') return { ...tool, variations: tool.variations.filter((variation) => !moved.has(variation.id)) };
     if (tool.id === 'pline') {
